@@ -1,93 +1,235 @@
 import 'package:flutter/material.dart';
-import 'mainpage_murid.dart'; 
+import 'mainpage_murid.dart';
+import 'auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+class LoginPage extends StatefulWidget {
+  final Map<String, dynamic>? schoolData;
+
+  const LoginPage({super.key, this.schoolData});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+
+  bool isLoading = false;
+  bool rememberMe = false;
+  bool obscurePassword = true;
+
+  Future<void> _login() async {
+    if (usernameController.text.isEmpty || passwordController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Username & password wajib diisi")),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
+
+    try {
+      final response = await AuthService.login(
+        username: usernameController.text,
+        password: passwordController.text,
+        schoolCode: widget.schoolData?["code"] ?? "",
+      );
+
+      if (response != null) {
+        // ============================
+        // Ambil token dari berbagai kemungkinan key
+        // ============================
+        String? token;
+        if (response is Map && response.containsKey('token')) {
+          token = response['token']?.toString();
+        } else if (response is Map && response.containsKey('access_token')) {
+          token = response['access_token']?.toString();
+        } else if (response is Map &&
+            response.containsKey('data') &&
+            response['data'] is Map) {
+          final data = response['data'] as Map;
+          token = (data['token'] ??
+                  data['access_token'] ??
+                  data['accessToken'])
+              ?.toString();
+        }
+
+        final schoolCode = widget.schoolData?["code"] ?? "";
+
+        // Simpan ke SharedPreferences
+        final prefs = await SharedPreferences.getInstance();
+        if (token != null) await prefs.setString('token', token);
+        if (schoolCode.isNotEmpty) await prefs.setString('schoolCode', schoolCode);
+
+        // Arahkan ke MainPage + kirim arguments
+        Navigator.pushReplacementNamed(
+          context,
+          '/mainpage',
+          arguments: {
+            "token": token ?? "",
+            "schoolCode": schoolCode,
+          },
+        );
+        return;
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Login gagal: $e")),
+      );
+    } finally {
+      setState(() => isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final logoUrl = widget.schoolData?["logo"];
+    final schoolName = widget.schoolData?["name"] ?? "Sekolah Cerdig Premium";
+
     return Scaffold(
       body: Stack(
         children: [
-          // Background wave merah
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: ClipPath(
-              clipper: BottomWaveClipper(),
-              child: Container(
-                color: Colors.red,
-                height: 200,
+          // Tombol "Ganti Kode Sekolah"
+          Positioned(
+            top: 40,
+            right: 20,
+            child: TextButton.icon(
+              onPressed: () {
+                Navigator.pushReplacementNamed(context, '/domain');
+              },
+              icon: const Icon(Icons.sync, color: Colors.red),
+              label: const Text(
+                "Ganti Kode Sekolah",
+                style: TextStyle(color: Colors.red),
               ),
             ),
           ),
 
-          // Konten utama
+          // Form Login
           Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-          
-                  Image.asset(
-                    "assets/logo-cerdig.png",
-                    height: 126,
-                  ),
-                  const SizedBox(height: 40),
+            child: Card(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 30),
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Logo sekolah
+                    if (logoUrl != null && logoUrl.isNotEmpty)
+                      Image.network(
+                        logoUrl,
+                        height: 100,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Image.asset(
+                            'assets/logo-cerdig.png',
+                            height: 100,
+                          );
+                        },
+                      )
+                    else
+                      Image.asset(
+                        'assets/logo-cerdig.png',
+                        height: 100,
+                      ),
+                    const SizedBox(height: 20),
 
-                  const Text(
-                    "LOGIN",
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
+                    const Text(
+                      "Selamat Datang",
+                      style:
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 4),
 
-                  const TextField(
-                    decoration: InputDecoration(
-                      hintText: "username",
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.black),
+                    Text(
+                      schoolName,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Username
+                    TextField(
+                      controller: usernameController,
+                      decoration: const InputDecoration(
+                        hintText: "Username",
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 12),
 
-                  const TextField(
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      hintText: "password",
-                      enabledBorder: UnderlineInputBorder(
-                        borderSide: BorderSide(color: Colors.black),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  SizedBox(
-                    width: 120,
-                    height: 40,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
+                    // Password
+                    TextField(
+                      controller: passwordController,
+                      obscureText: obscurePassword,
+                      decoration: InputDecoration(
+                        hintText: "Password",
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              obscurePassword = !obscurePassword;
+                            });
+                          },
                         ),
                       ),
-                      onPressed: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const MainPage(),
-                          ),
-                        );
-                      },
-                      child: const Text("Login"),
                     ),
-                  ),
-                ],
+
+                    // Remember Me
+                    Row(
+                      children: [
+                        Checkbox(
+                          value: rememberMe,
+                          onChanged: (value) {
+                            setState(() {
+                              rememberMe = value ?? false;
+                            });
+                          },
+                        ),
+                        const Text("Ingat Saya")
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Tombol Login
+                    isLoading
+                        ? const CircularProgressIndicator()
+                        : SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              onPressed: _login,
+                              icon:
+                                  const Icon(Icons.login, color: Colors.white),
+                              label: const Text(
+                                "Masuk",
+                                style: TextStyle(fontSize: 16),
+                              ),
+                            ),
+                          ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      "2020© Cerdig v4.0.0",
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
+                    )
+                  ],
+                ),
               ),
             ),
           ),
@@ -95,21 +237,4 @@ class LoginPage extends StatelessWidget {
       ),
     );
   }
-}
-
-// Wave merah di bawah
-class BottomWaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    Path path = Path();
-    path.lineTo(0, size.height - 60);
-    path.quadraticBezierTo(
-      size.width / 2, size.height, size.width, size.height - 60);
-    path.lineTo(size.width, 0);
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }

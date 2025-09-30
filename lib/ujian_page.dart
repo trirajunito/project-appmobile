@@ -26,7 +26,7 @@ class UjianPage extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back, color: Colors.black),
                   onPressed: () => Navigator.pop(context),
                 ),
-                Image.asset("assets/logo-cerdig.png", height: 128),
+                Image.asset("assets/logo-cerdig.png", height: 126),
                 const SizedBox(width: 48), // supaya logo tetap center
               ],
             ),

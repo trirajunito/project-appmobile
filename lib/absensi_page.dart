@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart'; 
 import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -24,9 +25,12 @@ class _AbsensiPageState extends State<AbsensiPage> {
   @override
   void initState() {
     super.initState();
-    _updateTime();
-    _timer = Timer.periodic(
-        const Duration(seconds: 1), (Timer t) => _updateTime());
+
+    initializeDateFormatting('id_ID', null).then((_) {
+      _updateTime();
+      _timer = Timer.periodic(
+          const Duration(seconds: 1), (Timer t) => _updateTime());
+    });
   }
 
   void _updateTime() {
@@ -80,7 +84,7 @@ class _AbsensiPageState extends State<AbsensiPage> {
         ),
         title: Image.asset(
           "assets/logo-cerdig.png",
-          height: 100,
+          height: 126,
           fit: BoxFit.contain,
         ),
         centerTitle: true,

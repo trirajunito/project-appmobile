@@ -13,7 +13,6 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
   int currentQuestion = 0;
   late List<int?> answers;
 
-  // 🔹 Contoh data soal (15 soal dummy)
   final List<Map<String, dynamic>> questions = List.generate(15, (index) {
     return {
       "question": "Ini adalah soal nomor ${index + 1}. "
@@ -51,95 +50,96 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
           icon: const Icon(Icons.arrow_back, color: Colors.black),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Image.asset("assets/logo-cerdig.png", height: 126),
+        title: Image.asset("assets/logo-cerdig.png", height: 90),
         centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.menu, color: Colors.black),
             onPressed: () {
-              // 🔹 Sidebar daftar soal (bottom sheet bisa discroll)
-              showModalBottomSheet(
+              showDialog(
                 context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.white,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                  ),
-                ),
                 builder: (_) {
-                  return DraggableScrollableSheet(
-                    expand: false,
-                    initialChildSize: 0.5,
-                    minChildSize: 0.3,
-                    maxChildSize: 0.9,
-                    builder: (_, controller) {
-                      return Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // 🔹 Header
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  "Nomor Soal",
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () => Navigator.pop(context),
-                                )
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-
-                            // 🔹 List nomor soal
-                            Expanded(
-                              child: SingleChildScrollView(
-                                controller: controller,
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children:
-                                      List.generate(questions.length, (index) {
-                                    final isActive = index == currentQuestion;
-                                    final isAnswered = answers[index] != null;
-                                    return GestureDetector(
-                                      onTap: () {
-                                        setState(() => currentQuestion = index);
-                                        Navigator.pop(context);
-                                      },
-                                      child: CircleAvatar(
-                                        radius: 20,
-                                        backgroundColor: isActive
-                                            ? Colors.teal
-                                            : (isAnswered
-                                                ? Colors.green
-                                                : Colors.teal.shade100),
-                                        child: Text(
-                                          "${index + 1}",
-                                          style: TextStyle(
-                                            color: isActive
-                                                ? Colors.white
-                                                : Colors.black,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
+                  return Dialog(
+                    insetPadding:
+                        const EdgeInsets.only(top: 80, right: 20, left: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 🔹 Header
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                "Nomor Soal",
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () => Navigator.pop(context),
+                              )
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+
+                          // 🔹 Grid nomor soal (kecil, rapih di atas)
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 5, // 5 kolom sesuai desain
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 8,
+                              childAspectRatio: 1.2,
                             ),
-                          ],
-                        ),
-                      );
-                    },
+                            itemCount: questions.length,
+                            itemBuilder: (context, index) {
+                              final isActive = index == currentQuestion;
+                              final isAnswered = answers[index] != null;
+
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() => currentQuestion = index);
+                                  Navigator.pop(context);
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: isActive
+                                        ? Colors.teal
+                                        : (isAnswered
+                                            ? Colors.green.shade200
+                                            : Colors.teal.shade100),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    "${index + 1}",
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: isActive
+                                          ? Colors.white
+                                          : Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
               );
@@ -149,7 +149,7 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
       ),
       body: Column(
         children: [
-          // 🔹 Kotak "Nomor Soal" (mini versi di atas soal)
+          // 🔹 Kotak "Soal Aktif"
           Container(
             width: double.infinity,
             color: Colors.grey.shade200,
@@ -162,18 +162,21 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
                 ),
                 const SizedBox(width: 8),
                 CircleAvatar(
-                  radius: 16,
+                  radius: 14,
                   backgroundColor: Colors.teal,
                   child: Text(
                     "${currentQuestion + 1}",
-                    style: const TextStyle(color: Colors.white),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
-          // 🔹 Area Soal + Pilihan Jawaban
+          // 🔹 Area Soal
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
@@ -212,7 +215,7 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
                               : Colors.grey.shade100,
                           margin: const EdgeInsets.symmetric(vertical: 6),
                           child: Padding(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(10),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -220,14 +223,14 @@ class _MulaiUjianPageState extends State<MulaiUjianPage> {
                                   String.fromCharCode(65 + i),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 15,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     soal["options"][i],
-                                    style: const TextStyle(fontSize: 15),
+                                    style: const TextStyle(fontSize: 14),
                                   ),
                                 ),
                               ],

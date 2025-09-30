@@ -1,18 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
-
-// Import semua halaman
 import 'domain_page.dart';
 import 'login_page.dart';
 import 'mainpage_murid.dart';
 import 'absensi_page.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  // Inisialisasi locale (biar DateFormat ga error)
-  await initializeDateFormatting('id_ID', null);
-
+void main() {
   runApp(const MyApp());
 }
 
@@ -23,18 +15,39 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'CERdig',
-      theme: ThemeData(primarySwatch: Colors.red),
+      title: 'Aplikasi Sekolah',
+      theme: ThemeData(primarySwatch: Colors.blue),
 
       // Halaman awal
       initialRoute: '/domain',
 
-      // Daftar route
-      routes: {
-        '/domain': (context) => const DomainPage(), // Stateless
-        '/login': (context) => const LoginPage(),   // Stateless
-        '/mainpage': (context) => MainPage(),       // Stateful → tanpa const
-        '/absensi': (context) => AbsensiPage(),     // Stateful → tanpa const
+      // Route generator
+      onGenerateRoute: (settings) {
+        switch (settings.name) {
+          case '/domain':
+            return MaterialPageRoute(builder: (_) => const DomainPage());
+
+          case '/login':
+            final args = settings.arguments != null
+                ? settings.arguments as Map<String, dynamic>
+                : null;
+            return MaterialPageRoute(
+              builder: (_) => LoginPage(schoolData: args),
+            );
+
+          case '/mainpage':
+            final args = settings.arguments as Map<String, dynamic>;
+            return MaterialPageRoute(
+              builder: (_) => MainPage(
+                token: args['token'],
+                schoolCode: args['schoolCode'],
+              ),
+            );
+
+          case '/absensi':
+            return MaterialPageRoute(builder: (_) => const AbsensiPage());
+        }
+        return null;
       },
     );
   }
