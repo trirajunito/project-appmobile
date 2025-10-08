@@ -10,12 +10,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8       # icon iOS default
-  intl: ^0.18.1                 # untuk format tanggal/waktu
-  google_fonts: ^6.2.1          # styling font lebih fleksibel
-  shared_preferences: ^2.2.3    # simpan jam masuk/keluar lokal
-  image_picker: ^1.1.2          # ambil foto dari kamera/galeri
-  flutter_svg: ^2.0.9           # load file SVG
+  cupertino_icons: ^1.0.8        # icon iOS default
+  intl: ^0.18.1                  # format tanggal/waktu
+  google_fonts: ^6.2.1           # styling font fleksibel
+  shared_preferences: ^2.2.3     # simpan jam masuk/keluar lokal
+  image_picker: ^1.1.2           # ambil foto dari kamera/galeri
+  flutter_svg: ^2.0.9            # load file SVG
+
+  # 🔹 Tambahan baru untuk fitur lokasi (wajib)
+  geolocator: ^13.0.1            # ambil koordinat GPS (latitude/longitude)
+  geocoding: ^3.0.0              # ubah koordinat jadi alamat (reverse geocoding)
 
 dev_dependencies:
   flutter_test:
@@ -24,6 +28,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
   assets:
     - assets/logo-cerdig.png
-    - assets2/       
+    - assets2/

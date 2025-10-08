@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:intl/date_symbol_data_local.dart'; 
 import 'dart:async';
 import 'dart:io';
-import 'package:image_picker/image_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'absensi_service.dart';
 
 class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
@@ -19,17 +19,17 @@ class _AbsensiPageState extends State<AbsensiPage> {
 
   File? _fotoMasuk;
   File? _fotoKeluar;
+  String? _lokasiMasuk;
+  String? _lokasiKeluar;
   String? _waktuMasuk;
   String? _waktuKeluar;
 
   @override
   void initState() {
     super.initState();
-
     initializeDateFormatting('id_ID', null).then((_) {
       _updateTime();
-      _timer = Timer.periodic(
-          const Duration(seconds: 1), (Timer t) => _updateTime());
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
     });
   }
 
@@ -37,31 +37,25 @@ class _AbsensiPageState extends State<AbsensiPage> {
     final now = DateTime.now();
     setState(() {
       _timeString = DateFormat('HH:mm:ss').format(now);
-      _dateString =
-          DateFormat("EEEE, dd MMMM yyyy", "id_ID").format(now);
+      _dateString = DateFormat("EEEE, dd MMMM yyyy", "id_ID").format(now);
     });
   }
 
-  Future<void> _ambilFoto(bool isMasuk) async {
-    final picker = ImagePicker();
-    final pickedFile =
-        await picker.pickImage(source: ImageSource.camera);
+  Future<void> _ambilAbsensi(bool isMasuk) async {
+    final result = await AbsensiService.ambilFotoDanLokasi();
+    if (result == null) return;
 
-    if (pickedFile != null) {
-      setState(() {
-        if (isMasuk) {
-          _fotoMasuk = File(pickedFile.path);
-          _waktuMasuk = DateFormat(
-                  "EEEE, dd MMMM yyyy HH:mm:ss", "id_ID")
-              .format(DateTime.now());
-        } else {
-          _fotoKeluar = File(pickedFile.path);
-          _waktuKeluar = DateFormat(
-                  "EEEE, dd MMMM yyyy HH:mm:ss", "id_ID")
-              .format(DateTime.now());
-        }
-      });
-    }
+    setState(() {
+      if (isMasuk) {
+        _fotoMasuk = result["foto"];
+        _lokasiMasuk = result["lokasi"];
+        _waktuMasuk = result["waktu"];
+      } else {
+        _fotoKeluar = result["foto"];
+        _lokasiKeluar = result["lokasi"];
+        _waktuKeluar = result["waktu"];
+      }
+    });
   }
 
   @override
@@ -73,94 +67,114 @@ class _AbsensiPageState extends State<AbsensiPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF5F7FA), // abu-abu muda background
+      backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Image.asset(
-          "assets/logo-cerdig.png",
-          height: 126,
-          fit: BoxFit.contain,
-        ),
         centerTitle: true,
+        title: Image.asset("assets/logo-cerdig.png", height: 120),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Card tanggal + jam
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                  vertical: 16, horizontal: 20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 6,
-                      offset: Offset(0, 3)),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.calendar_today,
-                          color: Colors.red, size: 20),
-                      const SizedBox(width: 8),
-                      Text(
-                        _dateString,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    _timeString,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildHeaderCard(),
             const SizedBox(height: 20),
-
-            // Absensi Masuk
             _buildAbsensiCard(
               title: "Absensi Masuk",
               foto: _fotoMasuk,
               waktu: _waktuMasuk,
-              buttonText: "Masuk",
+              lokasi: _lokasiMasuk,
               buttonColor: Colors.blue,
-              onPressed: () => _ambilFoto(true),
+              buttonText: "Masuk",
+              onPressed: () => _ambilAbsensi(true),
             ),
             const SizedBox(height: 16),
-
-            // Absensi Keluar
             _buildAbsensiCard(
               title: "Absensi Keluar",
               foto: _fotoKeluar,
               waktu: _waktuKeluar,
-              buttonText: "Keluar",
+              lokasi: _lokasiKeluar,
               buttonColor: Colors.red,
-              onPressed: () => _ambilFoto(false),
+              buttonText: "Keluar",
+              onPressed: () => _ambilAbsensi(false),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderCard() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
+        ],
+      ),
+      child: Column(
+        children: [
+          // Tanggal
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.calendar_today, color: Colors.red, size: 20),
+              const SizedBox(width: 6),
+              Text(
+                _dateString,
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Jam besar
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4F4F4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(
+                _timeString,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Jam absensi masuk & keluar
+          const Text(
+            "Absen Masuk : 07:15",
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.black,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            "Absen Keluar : 17:15",
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.black,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -172,70 +186,70 @@ class _AbsensiPageState extends State<AbsensiPage> {
     required VoidCallback onPressed,
     File? foto,
     String? waktu,
+    String? lokasi,
   }) {
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black12,
-              blurRadius: 6,
-              offset: Offset(0, 3)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
         ],
       ),
-      padding: const EdgeInsets.all(16.0),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (foto != null)
-            ClipRRect(
+          // Gambar orang
+          Container(
+            width: 100,
+            height: 100,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF4F4F4),
               borderRadius: BorderRadius.circular(12),
-              child: Image.file(foto,
-                  height: 160, fit: BoxFit.cover),
-            )
-          else
-            const Icon(Icons.person,
-                size: 80, color: Colors.grey),
+            ),
+            child: foto != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.file(foto, fit: BoxFit.cover),
+                  )
+                : const Center(
+                    child: Icon(Icons.person, size: 60, color: Colors.black),
+                  ),
+          ),
+          const SizedBox(height: 20),
 
-          const SizedBox(height: 10),
+          // Judul “Absensi Masuk / Keluar”
           Text(
             title,
             style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.bold),
+              fontSize: 20, // lebih besar seperti di desain kiri
+              fontWeight: FontWeight.w900, // super bold
+              color: Colors.black,
+            ),
           ),
+          const SizedBox(height: 8),
 
-          if (waktu != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              waktu,
-              style: const TextStyle(
-                  fontSize: 13, color: Colors.black87),
-              textAlign: TextAlign.center,
+          // Status absensi
+          Text(
+            waktu == null
+                ? "Kamu belum absensi ${title.split(' ').last.toLowerCase()}"
+                : "Sudah absen pada $waktu",
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black87,
+              fontWeight: FontWeight.bold,
             ),
-            const SizedBox(height: 4),
-            const Text(
-              "MP4C+C28, Benda Baru, Kec. Pamulang, Kota Tangerang Selatan, Banten 15415, Indonesia",
-              style: TextStyle(
-                  fontSize: 13, color: Colors.black54),
-              textAlign: TextAlign.center,
-            ),
-          ] else ...[
-            const SizedBox(height: 6),
-            const Text(
-              "Kamu belum absensi",
-              style: TextStyle(
-                  fontSize: 13, color: Colors.black54),
-            ),
-          ],
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
 
-          const SizedBox(height: 12),
-
-          // tombol hanya tampil kalau belum absen
+          // Tombol
           if (waktu == null)
             SizedBox(
-              width: 120,
-              height: 40,
+              width: 100,
+              height: 36,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: buttonColor,
@@ -244,7 +258,14 @@ class _AbsensiPageState extends State<AbsensiPage> {
                   ),
                 ),
                 onPressed: onPressed,
-                child: Text(buttonText),
+                child: Text(
+                  buttonText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
         ],
