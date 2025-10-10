@@ -17,14 +17,17 @@ dependencies:
   image_picker: ^1.1.2           # ambil foto dari kamera/galeri
   flutter_svg: ^2.0.9            # load file SVG
 
-  # 🔹 Tambahan baru untuk fitur lokasi (wajib)
-  geolocator: ^13.0.1            # ambil koordinat GPS (latitude/longitude)
-  geocoding: ^3.0.0              # ubah koordinat jadi alamat (reverse geocoding)
+  # 🔹 Tambahan untuk lokasi
+  geolocator: ^13.0.1            # ambil koordinat GPS
+  geocoding: ^3.0.0              # ubah koordinat jadi alamat
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
+  # 🔹 Tambahkan ini untuk ubah logo aplikasi
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
@@ -32,3 +35,11 @@ flutter:
   assets:
     - assets/logo-cerdig.png
     - assets2/
+
+# 🔹 Konfigurasi logo aplikasi
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo-cerdig.png"
+  adaptive_icon_background: "#ffffff"     # warna background logo (bisa diganti)
+  adaptive_icon_foreground: "assets/logo-cerdig.png"
