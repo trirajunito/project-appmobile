@@ -117,7 +117,6 @@ class _AbsensiPageState extends State<AbsensiPage> {
       ),
       child: Column(
         children: [
-          // Tanggal
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -134,8 +133,6 @@ class _AbsensiPageState extends State<AbsensiPage> {
             ],
           ),
           const SizedBox(height: 14),
-
-          // Jam besar
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             width: double.infinity,
@@ -155,24 +152,14 @@ class _AbsensiPageState extends State<AbsensiPage> {
             ),
           ),
           const SizedBox(height: 12),
-
-          // Jam absensi masuk & keluar
           const Text(
             "Absen Masuk : 07:15",
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           const Text(
             "Absen Keluar : 17:15",
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -201,7 +188,6 @@ class _AbsensiPageState extends State<AbsensiPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Gambar orang
           Container(
             width: 100,
             height: 100,
@@ -219,19 +205,15 @@ class _AbsensiPageState extends State<AbsensiPage> {
                   ),
           ),
           const SizedBox(height: 20),
-
-          // Judul “Absensi Masuk / Keluar”
           Text(
             title,
             style: const TextStyle(
-              fontSize: 20, // lebih besar seperti di desain kiri
-              fontWeight: FontWeight.w900, // super bold
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
               color: Colors.black,
             ),
           ),
           const SizedBox(height: 8),
-
-          // Status absensi
           Text(
             waktu == null
                 ? "Kamu belum absensi ${title.split(' ').last.toLowerCase()}"
@@ -243,9 +225,15 @@ class _AbsensiPageState extends State<AbsensiPage> {
             ),
             textAlign: TextAlign.center,
           ),
+          if (lokasi != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              "📍 $lokasi",
+              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              textAlign: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 16),
-
-          // Tombol
           if (waktu == null)
             SizedBox(
               width: 100,

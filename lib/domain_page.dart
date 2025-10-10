@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'school_service.dart';
 
 class DomainPage extends StatefulWidget {
@@ -13,7 +14,7 @@ class _DomainPageState extends State<DomainPage> {
   bool _loading = false;
   String? _error;
 
-  void _checkSchool() async {
+  Future<void> _checkSchool() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -23,33 +24,27 @@ class _DomainPageState extends State<DomainPage> {
       final data = await SchoolService.getSchoolByCode(_controller.text.trim());
 
       if (data != null) {
-        Navigator.pushNamed(context, '/login', arguments: data);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('school_code', _controller.text.trim());
+
+        Navigator.pushReplacementNamed(context, '/login', arguments: data);
       } else {
-        setState(() {
-          _error = "Sekolah tidak ditemukan";
-        });
+        setState(() => _error = "Sekolah tidak ditemukan");
       }
     } catch (e) {
-      setState(() {
-        _error = "Terjadi kesalahan: $e";
-      });
+      setState(() => _error = "Terjadi kesalahan: $e");
     }
 
-    setState(() {
-      _loading = false;
-    });
+    setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[200], // biar mirip
+      backgroundColor: Colors.grey[200],
       body: Center(
         child: Card(
           elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
           margin: const EdgeInsets.all(24),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -74,10 +69,7 @@ class _DomainPageState extends State<DomainPage> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.red),
-                    ),
+                    child: Text(_error!, style: const TextStyle(color: Colors.red)),
                   ),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -88,10 +80,7 @@ class _DomainPageState extends State<DomainPage> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: _loading ? null : _checkSchool,
-                    child: const Text(
-                      "Submit",
-                      style: TextStyle(fontSize: 16, color: Colors.white),
-                    ),
+                    child: const Text("Submit", style: TextStyle(color: Colors.white)),
                   ),
                 ),
               ],

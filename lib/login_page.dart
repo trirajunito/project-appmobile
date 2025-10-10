@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'mainpage_murid.dart';
 import 'auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'session_service.dart'; // ✅ Tambahan untuk session
 
 class LoginPage extends StatefulWidget {
   final Map<String, dynamic>? schoolData;
@@ -31,10 +32,24 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = true);
 
     try {
+      // ✅ Ambil schoolCode dari widget atau SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      String schoolCode = widget.schoolData?["code"]?.toString() ?? "";
+      if (schoolCode.isEmpty) {
+        schoolCode = prefs.getString("school_code") ?? "";
+      }
+
+      if (schoolCode.isEmpty) {
+        throw Exception("Kode sekolah tidak ditemukan. Silakan masukkan kode sekolah dulu.");
+      }
+
+      // ✅ Cetak untuk debug
+      debugPrint("🟢 SchoolCode digunakan untuk login: $schoolCode");
+
       final response = await AuthService.login(
         username: usernameController.text,
         password: passwordController.text,
-        schoolCode: widget.schoolData?["code"] ?? "",
+        schoolCode: schoolCode,
       );
 
       if (response != null) {
@@ -56,14 +71,16 @@ class _LoginPageState extends State<LoginPage> {
               ?.toString();
         }
 
-        final schoolCode = widget.schoolData?["code"] ?? "";
-
-        // Simpan ke SharedPreferences
-        final prefs = await SharedPreferences.getInstance();
+        // ✅ Simpan ke SharedPreferences
         if (token != null) await prefs.setString('token', token);
-        if (schoolCode.isNotEmpty) await prefs.setString('schoolCode', schoolCode);
+        await prefs.setString('school_code', schoolCode); // Pastikan disimpan kembali
 
-        // Arahkan ke MainPage + kirim arguments
+        // ✅ Tambahan baru — simpan session otomatis
+        if (token != null && schoolCode.isNotEmpty) {
+          await SessionService.saveSession(token, schoolCode);
+        }
+
+        // ✅ Arahkan ke MainPage + kirim arguments
         Navigator.pushReplacementNamed(
           context,
           '/mainpage',
