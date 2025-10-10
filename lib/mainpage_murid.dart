@@ -3,6 +3,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'absensi_page.dart';
 import 'ujian_page.dart';
 import 'auth_service.dart';
+import 'session_service.dart';
+import 'login_page.dart';
 
 class MainPage extends StatefulWidget {
   final String token;
@@ -49,6 +51,17 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+  /// ✅ Fungsi Logout
+  Future<void> _logout() async {
+    await SessionService.clearSession(); // hapus token
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
+  }
+
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;
@@ -87,6 +100,39 @@ class _MainPageState extends State<MainPage> {
                 style: TextStyle(fontSize: 12, color: Colors.red),
               ),
             ),
+          ),
+
+          /// 🔹 Tombol Logout ditambahkan di sini
+          IconButton(
+            tooltip: "Logout",
+            icon: const Icon(Icons.logout, color: Colors.red),
+            onPressed: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text("Konfirmasi Logout"),
+                  content:
+                      const Text("Apakah Anda yakin ingin keluar dari akun ini?"),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text("Batal"),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                      ),
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text("Logout"),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirm == true) {
+                _logout();
+              }
+            },
           ),
         ],
       ),
@@ -174,8 +220,12 @@ class _MainPageState extends State<MainPage> {
 
   // ------------------- WIDGETS -------------------
 
-  /// Card Pengumuman
+  /// ✅ Bagian Pengumuman - dengan tanggal otomatis
   Widget _announcementCard() {
+    final now = DateTime.now();
+    final formattedDate =
+        "${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}";
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -195,8 +245,8 @@ class _MainPageState extends State<MainPage> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text(
+            children: [
+              const Text(
                 "Judul Pengumuman",
                 style: TextStyle(
                   fontSize: 16,
@@ -205,8 +255,8 @@ class _MainPageState extends State<MainPage> {
                 ),
               ),
               Text(
-                "12-12-2024",
-                style: TextStyle(
+                formattedDate,
+                style: const TextStyle(
                   fontSize: 12,
                   color: Colors.black87,
                 ),
@@ -242,7 +292,6 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// Grid Menu
   Widget _menuGrid() {
     return Container(
       margin: const EdgeInsets.only(top: 4),
@@ -299,7 +348,6 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// Item Menu
   Widget _menuItemSvg(
       String label, String bgAsset, String iconAsset, VoidCallback onTap) {
     return InkWell(
@@ -327,8 +375,35 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// Card Jadwal
+  /// ✅ Bagian Jadwal - dengan tanggal otomatis
   Widget _scheduleCard() {
+    final now = DateTime.now();
+    final List<String> bulan = [
+      "Januari",
+      "Februari",
+      "Maret",
+      "April",
+      "Mei",
+      "Juni",
+      "Juli",
+      "Agustus",
+      "September",
+      "Oktober",
+      "November",
+      "Desember"
+    ];
+    final List<String> hari = [
+      "Senin",
+      "Selasa",
+      "Rabu",
+      "Kamis",
+      "Jumat",
+      "Sabtu",
+      "Minggu"
+    ];
+    final formattedDate =
+        "${hari[now.weekday - 1]}, ${now.day} ${bulan[now.month - 1]} ${now.year}";
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -346,28 +421,20 @@ class _MainPageState extends State<MainPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Hari & Tanggal
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Text("Selasa",
-                  style: TextStyle(fontSize: 14, color: Colors.black87)),
-              Text("12 Desember 2024",
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87)),
-            ],
+          Text(
+            formattedDate,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
           ),
           const SizedBox(height: 12),
-
-          // Item jadwal
           _scheduleItem(
               "08.00 - 09.00", "Bahasa Mongolia", "Bpk. Steve Jobs S.Kom"),
           const SizedBox(height: 8),
           _scheduleItem(
               "10.00 - 12.00", "Ilmu Pengetahuan Alam", "Bpk. Steve Jobs S.Kom"),
-
           const SizedBox(height: 8),
           const Center(
               child: Icon(Icons.keyboard_arrow_down, color: Colors.grey)),
@@ -376,14 +443,12 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// Item Jadwal
   Widget _scheduleItem(String time, String subject, String teacher) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Kotak waktu
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -400,8 +465,6 @@ class _MainPageState extends State<MainPage> {
             ),
           ),
           const SizedBox(width: 12),
-
-          // Mapel & Guru
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
