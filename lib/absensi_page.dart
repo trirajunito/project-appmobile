@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'absensi_service.dart';
+import 'session_service.dart'; // 🔥 Tambahan agar bisa ambil token
 
 class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
@@ -56,6 +57,31 @@ class _AbsensiPageState extends State<AbsensiPage> {
         _waktuKeluar = result["waktu"];
       }
     });
+
+    try {
+      // 🔥 Setelah ambil foto + lokasi, kirim ke API check in/out
+      final type = isMasuk ? "in" : "out";
+      final res = await AbsensiService.checkInOut(
+        type: type,
+        latitude: result["latitude"],
+        longitude: result["longitude"],
+        lokasi: result["lokasi"],
+      );
+      print("✅ Response API check-in-out: $res");
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Absensi ${isMasuk ? "Masuk" : "Keluar"} berhasil dikirim")),
+        );
+      }
+    } catch (e) {
+      print("❌ Gagal kirim absensi: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Gagal kirim absensi: $e")),
+        );
+      }
+    }
   }
 
   @override

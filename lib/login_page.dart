@@ -43,7 +43,6 @@ class _LoginPageState extends State<LoginPage> {
         throw Exception("Kode sekolah tidak ditemukan. Silakan masukkan kode sekolah dulu.");
       }
 
-      // ✅ Cetak untuk debug
       debugPrint("🟢 SchoolCode digunakan untuk login: $schoolCode");
 
       final response = await AuthService.login(
@@ -53,9 +52,6 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       if (response != null) {
-        // ============================
-        // Ambil token dari berbagai kemungkinan key
-        // ============================
         String? token;
         if (response is Map && response.containsKey('token')) {
           token = response['token']?.toString();
@@ -71,16 +67,14 @@ class _LoginPageState extends State<LoginPage> {
               ?.toString();
         }
 
-        // ✅ Simpan ke SharedPreferences
         if (token != null) await prefs.setString('token', token);
-        await prefs.setString('school_code', schoolCode); // Pastikan disimpan kembali
+        await prefs.setString('school_code', schoolCode);
 
-        // ✅ Tambahan baru — simpan session otomatis
+        // ✅ Simpan session
         if (token != null && schoolCode.isNotEmpty) {
           await SessionService.saveSession(token, schoolCode);
         }
 
-        // ✅ Arahkan ke MainPage + kirim arguments
         Navigator.pushReplacementNamed(
           context,
           '/mainpage',
@@ -108,12 +102,18 @@ class _LoginPageState extends State<LoginPage> {
     return Scaffold(
       body: Stack(
         children: [
-          // Tombol "Ganti Kode Sekolah"
+          // ✅ Tombol "Ganti Kode Sekolah" (Kill Session)
           Positioned(
             top: 40,
             right: 20,
             child: TextButton.icon(
-              onPressed: () {
+              onPressed: () async {
+                // 🧹 Hapus session & data login saat ganti sekolah
+                await SessionService.clearSession();
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.clear();
+
+                if (!mounted) return;
                 Navigator.pushReplacementNamed(context, '/domain');
               },
               icon: const Icon(Icons.sync, color: Colors.red),
@@ -137,7 +137,6 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Logo sekolah
                     if (logoUrl != null && logoUrl.isNotEmpty)
                       Image.network(
                         logoUrl,
@@ -158,8 +157,7 @@ class _LoginPageState extends State<LoginPage> {
 
                     const Text(
                       "Selamat Datang",
-                      style:
-                          TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                     const SizedBox(height: 4),
 
@@ -169,7 +167,6 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Username
                     TextField(
                       controller: usernameController,
                       decoration: const InputDecoration(
@@ -179,7 +176,6 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Password
                     TextField(
                       controller: passwordController,
                       obscureText: obscurePassword,
@@ -201,7 +197,6 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
 
-                    // Remember Me
                     Row(
                       children: [
                         Checkbox(
@@ -217,7 +212,6 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 10),
 
-                    // Tombol Login
                     isLoading
                         ? const CircularProgressIndicator()
                         : SizedBox(
@@ -225,15 +219,13 @@ class _LoginPageState extends State<LoginPage> {
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.red,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(vertical: 14),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                               ),
                               onPressed: _login,
-                              icon:
-                                  const Icon(Icons.login, color: Colors.white),
+                              icon: const Icon(Icons.login, color: Colors.white),
                               label: const Text(
                                 "Masuk",
                                 style: TextStyle(fontSize: 16),

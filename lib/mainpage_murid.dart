@@ -33,14 +33,12 @@ class _MainPageState extends State<MainPage> {
     _loadUser();
   }
 
+  // ✅ Fungsi diubah — hanya bagian ini
   Future<void> _loadUser() async {
     try {
-      final data = await AuthService.me(
-        token: widget.token,
-        schoolCode: widget.schoolCode,
-      );
+      final data = await AuthService.me(); // tanpa token & schoolCode
       setState(() {
-        userName = data?["name"] ?? data?["username"] ?? "User";
+        userName = data?["data"]?["name"] ?? data?["data"]?["username"] ?? "User";
         isLoadingUser = false;
       });
     } catch (e) {
@@ -102,7 +100,7 @@ class _MainPageState extends State<MainPage> {
             ),
           ),
 
-          /// 🔹 Tombol Logout ditambahkan di sini
+          /// 🔹 Tombol Logout
           IconButton(
             tooltip: "Logout",
             icon: const Icon(Icons.logout, color: Colors.red),
@@ -140,7 +138,6 @@ class _MainPageState extends State<MainPage> {
       // ------------------- BODY -------------------
       body: Stack(
         children: [
-          // Background atas dashboard
           Positioned(
             top: 0,
             left: 0,
@@ -152,14 +149,11 @@ class _MainPageState extends State<MainPage> {
               height: 200,
             ),
           ),
-
-          // Konten utama
           SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ---------- Sapaan User ----------
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
@@ -172,16 +166,10 @@ class _MainPageState extends State<MainPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // ---------- Pengumuman ----------
                 _announcementCard(),
                 const SizedBox(height: 20),
-
-                // ---------- Menu ----------
                 _menuGrid(),
                 const SizedBox(height: 20),
-
-                // ---------- Jadwal ----------
                 _scheduleCard(),
               ],
             ),
@@ -189,7 +177,6 @@ class _MainPageState extends State<MainPage> {
         ],
       ),
 
-      // ------------------- FAB -------------------
       floatingActionButton: FloatingActionButton(
         backgroundColor: primaryColor,
         shape: const CircleBorder(),
@@ -200,7 +187,6 @@ class _MainPageState extends State<MainPage> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
 
-      // ------------------- BOTTOM NAV -------------------
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,
         currentIndex: _selectedIndex,
@@ -220,7 +206,6 @@ class _MainPageState extends State<MainPage> {
 
   // ------------------- WIDGETS -------------------
 
-  /// ✅ Bagian Pengumuman - dengan tanggal otomatis
   Widget _announcementCard() {
     final now = DateTime.now();
     final formattedDate =
@@ -317,8 +302,7 @@ class _MainPageState extends State<MainPage> {
                     "assets2/dalem_absensi.svg", () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                        builder: (context) => const AbsensiPage()),
+                    MaterialPageRoute(builder: (context) => const AbsensiPage()),
                   );
                 }),
                 _menuItemSvg("Mapel Absen", "assets2/mapel_absensi.svg",
@@ -375,7 +359,6 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// ✅ Bagian Jadwal - dengan tanggal otomatis
   Widget _scheduleCard() {
     final now = DateTime.now();
     final List<String> bulan = [
@@ -436,8 +419,7 @@ class _MainPageState extends State<MainPage> {
           _scheduleItem(
               "10.00 - 12.00", "Ilmu Pengetahuan Alam", "Bpk. Steve Jobs S.Kom"),
           const SizedBox(height: 8),
-          const Center(
-              child: Icon(Icons.keyboard_arrow_down, color: Colors.grey)),
+          const Center(child: Icon(Icons.keyboard_arrow_down, color: Colors.grey)),
         ],
       ),
     );

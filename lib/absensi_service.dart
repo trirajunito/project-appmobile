@@ -4,13 +4,16 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'session_service.dart';
+import 'auth_service.dart'; // ✅ Tambahkan ini untuk ambil data user
 
 class AbsensiService {
   static final ImagePicker _picker = ImagePicker();
+  static const String baseUrl = "https://app-new.cerdig.com/api"; // pakai /api biar konsisten
 
+  // 🟢 Ambil foto & lokasi
   static Future<Map<String, dynamic>?> ambilFotoDanLokasi() async {
     try {
-      // 1️⃣ Pastikan GPS aktif & izin diberikan
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) throw "GPS tidak aktif";
 
@@ -23,14 +26,13 @@ class AbsensiService {
         throw "Izin lokasi ditolak permanen";
       }
 
-      // 🟢 Jalankan kamera & lokasi bersamaan biar cepat respon
+      // Ambil foto dan lokasi bersamaan
       final pickedFileFuture = _picker.pickImage(source: ImageSource.camera);
       final posFuture = Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 5),
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 10),
       );
 
-      // Tunggu dua-duanya selesai
       final pickedFile = await pickedFileFuture;
       if (pickedFile == null) return null;
 
@@ -39,15 +41,21 @@ class AbsensiService {
       final long = pos.longitude;
       print("✅ Lokasi GPS: $lat, $long");
 
-      // 🌐 Ambil nama lokasi dari API (fallback ke koordinat jika gagal)
       String lokasi = "(${lat.toStringAsFixed(4)}, ${long.toStringAsFixed(4)})";
+
+      // Ambil kode sekolah dari session
+      final schoolCode = await SessionService.getSchoolCode();
+
+      // Ambil nama lokasi dari API (opsional)
       try {
         final response = await http.get(
           Uri.parse("https://app-new.cerdig.com/api/geolocations-detail?lat=$lat&long=$long"),
-          headers: {"Accept": "application/json", "X-School-Code": "S4SS"},
+          headers: {
+            "Accept": "application/json",
+            "X-School-Code": schoolCode ?? "",
+          },
         );
 
-        print("🌐 Status: ${response.statusCode}");
         if (response.statusCode == 200) {
           final data = json.decode(response.body);
           lokasi = data["data"]?["name"] ?? lokasi;
@@ -56,15 +64,68 @@ class AbsensiService {
         print("⚠️ Gagal ambil nama lokasi: $e");
       }
 
-      // 5️⃣ Simpan hasil akhir
       return {
         "foto": File(pickedFile.path),
         "lokasi": lokasi,
+        "latitude": lat,
+        "longitude": long,
         "waktu": DateFormat("HH:mm:ss", "id_ID").format(DateTime.now()),
       };
     } catch (e) {
       print("❌ Error ambil foto dan lokasi: $e");
       return null;
+    }
+  }
+
+  // 🆕 Kirim Check In / Out ke API
+  static Future<Map<String, dynamic>> checkInOut({
+    required String type, // 'in' atau 'out'
+    required double latitude,
+    required double longitude,
+    required String lokasi,
+  }) async {
+    try {
+      final session = await SessionService.getSession();
+      if (session == null) throw "Session tidak ditemukan";
+
+      final token = session["token"];
+      final schoolCode = session["schoolCode"];
+
+      // 🔹 Ambil user ID dari endpoint /me
+      final userData = await AuthService.me();
+      final userId = userData?["data"]?["id"] ?? userData?["id"];
+
+      if (userId == null) throw "User ID tidak ditemukan";
+
+      final url = Uri.parse("$baseUrl/check-in-out");
+      final response = await http.post(
+        url,
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $token",
+          "X-School-Code": schoolCode ?? "",
+        },
+        body: jsonEncode({
+          "user_id": userId, // ✅ Tambahkan user_id (WAJIB)
+          "type": type,
+          "latitude": latitude,
+          "longitude": longitude,
+          "lokasi": lokasi,
+        }),
+      );
+
+      print("📤 [CheckInOut] Status: ${response.statusCode}");
+      print("📦 Response: ${response.body}");
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      } else {
+        throw Exception("Gagal absen (${response.statusCode}): ${response.body}");
+      }
+    } catch (e) {
+      print("❌ Error API CheckInOut: $e");
+      rethrow;
     }
   }
 }
