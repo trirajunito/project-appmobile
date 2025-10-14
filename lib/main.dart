@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart'; // ✅ inisialisasi locale
 import 'domain_page.dart';
 import 'login_page.dart';
 import 'mainpage_murid.dart';
 import 'absensi_page.dart';
 import 'session_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // ✅ Tambahkan inisialisasi locale Indonesia
+  await initializeDateFormatting('id_ID', null);
+
   runApp(const MyApp());
 }
 
@@ -18,7 +23,7 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  /// Halaman awal (sementara loading)
+  /// Halaman awal sementara
   Widget _startPage = const Scaffold(
     body: Center(child: CircularProgressIndicator()),
   );
@@ -29,20 +34,20 @@ class _MyAppState extends State<MyApp> {
     _checkSession();
   }
 
-  /// ✅ Cek apakah ada session aktif
+  /// ✅ Cek apakah user masih login
   Future<void> _checkSession() async {
     final session = await SessionService.getSession();
 
     if (mounted) {
       setState(() {
-        if (session != null) {
-          // kalau masih ada token valid → langsung ke MainPage
+        if (session != null &&
+            session['token'] != null &&
+            session['schoolCode'] != null) {
           _startPage = MainPage(
             token: session['token']!,
             schoolCode: session['schoolCode']!,
           );
         } else {
-          // kalau belum login → ke DomainPage
           _startPage = const DomainPage();
         }
       });
@@ -59,17 +64,17 @@ class _MyAppState extends State<MyApp> {
         scaffoldBackgroundColor: Colors.white,
       ),
 
-      // Halaman awal dinamis (DomainPage atau MainPage)
+      // ✅ Halaman awal dinamis
       home: _startPage,
 
-      // Semua route penting
+      // ✅ Daftar route penting
       routes: {
         '/domain': (_) => const DomainPage(),
         '/login': (_) => const LoginPage(),
-        '/absensi': (_) => const AbsensiPage(),
+        '/absensi': (_) => const AbsensiPage(), // menu absensi langsung buka kamera
       },
 
-      /// ✅ Tambahkan ini supaya LoginPage bisa navigate ke MainPage
+      // ✅ Arahkan Login → MainPage dengan argumen token & kode sekolah
       onGenerateRoute: (settings) {
         if (settings.name == '/mainpage') {
           final args = settings.arguments as Map<String, dynamic>;

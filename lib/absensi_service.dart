@@ -5,11 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'session_service.dart';
-import 'auth_service.dart'; // ✅ Tambahkan ini untuk ambil data user
+import 'auth_service.dart'; 
 
 class AbsensiService {
   static final ImagePicker _picker = ImagePicker();
-  static const String baseUrl = "https://app-new.cerdig.com/api"; // pakai /api biar konsisten
+  static const String baseUrl = "https://app-new.cerdig.com/api";
 
   // 🟢 Ambil foto & lokasi
   static Future<Map<String, dynamic>?> ambilFotoDanLokasi() async {
@@ -26,7 +26,6 @@ class AbsensiService {
         throw "Izin lokasi ditolak permanen";
       }
 
-      // Ambil foto dan lokasi bersamaan
       final pickedFileFuture = _picker.pickImage(source: ImageSource.camera);
       final posFuture = Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
@@ -42,11 +41,8 @@ class AbsensiService {
       print("✅ Lokasi GPS: $lat, $long");
 
       String lokasi = "(${lat.toStringAsFixed(4)}, ${long.toStringAsFixed(4)})";
-
-      // Ambil kode sekolah dari session
       final schoolCode = await SessionService.getSchoolCode();
 
-      // Ambil nama lokasi dari API (opsional)
       try {
         final response = await http.get(
           Uri.parse("https://app-new.cerdig.com/api/geolocations-detail?lat=$lat&long=$long"),
@@ -91,10 +87,8 @@ class AbsensiService {
       final token = session["token"];
       final schoolCode = session["schoolCode"];
 
-      // 🔹 Ambil user ID dari endpoint /me
       final userData = await AuthService.me();
       final userId = userData?["data"]?["id"] ?? userData?["id"];
-
       if (userId == null) throw "User ID tidak ditemukan";
 
       final url = Uri.parse("$baseUrl/check-in-out");
@@ -107,7 +101,7 @@ class AbsensiService {
           "X-School-Code": schoolCode ?? "",
         },
         body: jsonEncode({
-          "user_id": userId, // ✅ Tambahkan user_id (WAJIB)
+          "user_id": userId,
           "type": type,
           "latitude": latitude,
           "longitude": longitude,
@@ -125,6 +119,44 @@ class AbsensiService {
       }
     } catch (e) {
       print("❌ Error API CheckInOut: $e");
+      rethrow;
+    }
+  }
+
+  // 🧾 Ambil daftar hasil absensi (List)
+  static Future<List<dynamic>> getList() async {
+    try {
+      final session = await SessionService.getSession();
+      if (session == null) throw "Session tidak ditemukan";
+
+      final token = session["token"];
+      final schoolCode = session["schoolCode"];
+
+      final url = Uri.parse("$baseUrl/attendance/list");
+      final response = await http.get(
+        url,
+        headers: {
+          "Accept": "application/json",
+          "Authorization": "Bearer $token",
+          "X-School-Code": schoolCode ?? "",
+        },
+      );
+
+      print("📥 [GetList] Status: ${response.statusCode}");
+      print("📦 Response: ${response.body}");
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data["data"] is List) {
+          return data["data"];
+        } else {
+          return [];
+        }
+      } else {
+        throw Exception("Gagal ambil list absensi: ${response.body}");
+      }
+    } catch (e) {
+      print("❌ Error API GetList: $e");
       rethrow;
     }
   }

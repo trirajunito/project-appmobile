@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'absensi_service.dart';
-import 'session_service.dart'; // 🔥 Tambahan agar bisa ambil token
+import 'session_service.dart';
 
 class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
@@ -25,6 +25,10 @@ class _AbsensiPageState extends State<AbsensiPage> {
   String? _waktuMasuk;
   String? _waktuKeluar;
 
+  // 🆕 Tambahan: list hasil absensi
+  List<dynamic> _attendanceList = [];
+  bool _loadingList = false;
+
   @override
   void initState() {
     super.initState();
@@ -32,6 +36,22 @@ class _AbsensiPageState extends State<AbsensiPage> {
       _updateTime();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
     });
+
+    // 🆕 Ambil data list saat halaman dibuka
+    _getAttendanceList();
+  }
+
+  // 🆕 Fungsi ambil data absensi list
+  Future<void> _getAttendanceList() async {
+    setState(() => _loadingList = true);
+    try {
+      final data = await AbsensiService.getList();
+      setState(() => _attendanceList = data);
+    } catch (e) {
+      print("❌ Gagal ambil list absensi: $e");
+    } finally {
+      setState(() => _loadingList = false);
+    }
   }
 
   void _updateTime() {
@@ -59,7 +79,6 @@ class _AbsensiPageState extends State<AbsensiPage> {
     });
 
     try {
-      // 🔥 Setelah ambil foto + lokasi, kirim ke API check in/out
       final type = isMasuk ? "in" : "out";
       final res = await AbsensiService.checkInOut(
         type: type,
@@ -74,6 +93,9 @@ class _AbsensiPageState extends State<AbsensiPage> {
           SnackBar(content: Text("Absensi ${isMasuk ? "Masuk" : "Keluar"} berhasil dikirim")),
         );
       }
+
+      // 🆕 Setelah absen sukses, refresh list absensi
+      _getAttendanceList();
     } catch (e) {
       print("❌ Gagal kirim absensi: $e");
       if (mounted) {
@@ -125,6 +147,10 @@ class _AbsensiPageState extends State<AbsensiPage> {
               buttonText: "Keluar",
               onPressed: () => _ambilAbsensi(false),
             ),
+            const SizedBox(height: 24),
+
+            // 🆕 Tambahan tampilan list absensi
+            _buildListAbsensiSection(),
           ],
         ),
       ),
@@ -281,6 +307,62 @@ class _AbsensiPageState extends State<AbsensiPage> {
                   ),
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // 🆕 Widget untuk tampilkan list hasil absensi
+  Widget _buildListAbsensiSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Riwayat Absensi",
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+
+          if (_loadingList)
+            const Center(child: CircularProgressIndicator())
+          else if (_attendanceList.isEmpty)
+            const Text("Belum ada data absensi.")
+          else
+            ListView.builder(
+              itemCount: _attendanceList.length,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemBuilder: (context, index) {
+                final item = _attendanceList[index];
+                final status = item["status"] ?? item["type"] ?? "-";
+                final date = item["date"] ?? "-";
+                final time = item["time"] ?? item["created_at"] ?? "-";
+                final location = item["location"] ?? item["lokasi"] ?? "-";
+
+                return ListTile(
+                  leading: Icon(
+                    status == "in" || status == "check_in"
+                        ? Icons.login
+                        : Icons.logout,
+                    color: status == "in" || status == "check_in"
+                        ? Colors.green
+                        : Colors.red,
+                  ),
+                  title: Text("$status pada $time"),
+                  subtitle: Text("📅 $date | 📍 $location"),
+                );
+              },
             ),
         ],
       ),

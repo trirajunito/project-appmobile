@@ -5,6 +5,7 @@ import 'ujian_page.dart';
 import 'auth_service.dart';
 import 'session_service.dart';
 import 'login_page.dart';
+import 'absensi2_page.dart';
 
 class MainPage extends StatefulWidget {
   final String token;
@@ -33,10 +34,10 @@ class _MainPageState extends State<MainPage> {
     _loadUser();
   }
 
-  // ✅ Fungsi diubah — hanya bagian ini
+  // ✅ Load user name
   Future<void> _loadUser() async {
     try {
-      final data = await AuthService.me(); // tanpa token & schoolCode
+      final data = await AuthService.me();
       setState(() {
         userName = data?["data"]?["name"] ?? data?["data"]?["username"] ?? "User";
         isLoadingUser = false;
@@ -49,9 +50,9 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
-  /// ✅ Fungsi Logout
+  // ✅ Fungsi Logout
   Future<void> _logout() async {
-    await SessionService.clearSession(); // hapus token
+    await SessionService.clearSession();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
@@ -64,6 +65,14 @@ class _MainPageState extends State<MainPage> {
     setState(() {
       _selectedIndex = index;
     });
+
+    // ✅ Jika tombol kamera ditekan (index ke-2), langsung buka halaman Absensi2Page
+    if (index == 2) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const Absensi2Page()),
+      );
+    }
   }
 
   @override
@@ -99,8 +108,6 @@ class _MainPageState extends State<MainPage> {
               ),
             ),
           ),
-
-          /// 🔹 Tombol Logout
           IconButton(
             tooltip: "Logout",
             icon: const Icon(Icons.logout, color: Colors.red),
@@ -126,7 +133,6 @@ class _MainPageState extends State<MainPage> {
                   ],
                 ),
               );
-
               if (confirm == true) {
                 _logout();
               }
@@ -182,7 +188,10 @@ class _MainPageState extends State<MainPage> {
         shape: const CircleBorder(),
         child: const Icon(Icons.camera_alt, size: 28, color: Colors.white),
         onPressed: () {
-          _onItemTapped(2);
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const Absensi2Page()),
+          );
         },
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
@@ -302,7 +311,7 @@ class _MainPageState extends State<MainPage> {
                     "assets2/dalem_absensi.svg", () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const AbsensiPage()),
+                    MaterialPageRoute(builder: (_) => const AbsensiPage()),
                   );
                 }),
                 _menuItemSvg("Mapel Absen", "assets2/mapel_absensi.svg",
@@ -315,7 +324,7 @@ class _MainPageState extends State<MainPage> {
                     "assets2/dalem_ujian.svg", () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const UjianPage()),
+                    MaterialPageRoute(builder: (_) => const UjianPage()),
                   );
                 }),
                 _menuItemSvg("Iuran", "assets2/bg_iuran.svg",
