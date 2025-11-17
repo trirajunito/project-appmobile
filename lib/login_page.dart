@@ -228,7 +228,10 @@ class _LoginPageState extends State<LoginPage> {
                               icon: const Icon(Icons.login, color: Colors.white),
                               label: const Text(
                                 "Masuk",
-                                style: TextStyle(fontSize: 16),
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.white, // 🔹 Tulisan "Masuk" jadi putih
+                                ),
                               ),
                             ),
                           ),

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'absensi_service.dart';
-import 'session_service.dart';
+import 'auth_service.dart';
 
 class AbsensiPage extends StatefulWidget {
   const AbsensiPage({super.key});
@@ -14,8 +14,8 @@ class AbsensiPage extends StatefulWidget {
 }
 
 class _AbsensiPageState extends State<AbsensiPage> {
-  late String _timeString;
-  late String _dateString;
+  String _timeString = '';
+  String _dateString = '';
   Timer? _timer;
 
   File? _fotoMasuk;
@@ -25,9 +25,20 @@ class _AbsensiPageState extends State<AbsensiPage> {
   String? _waktuMasuk;
   String? _waktuKeluar;
 
-  // 🆕 Tambahan: list hasil absensi
+  String? _jadwalMasuk;
+  String? _jadwalKeluar;
+
+  String? _fotoMasukUrl;
+  String? _fotoKeluarUrl;
+
   List<dynamic> _attendanceList = [];
   bool _loadingList = false;
+  bool _loadingAction = false;
+
+  bool _sudahAbsenMasuk = false;
+  bool _sudahAbsenKeluar = false;
+
+  static const String _baseImageHost = "https://app-new.cerdig.com";
 
   @override
   void initState() {
@@ -37,20 +48,25 @@ class _AbsensiPageState extends State<AbsensiPage> {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
     });
 
-    // 🆕 Ambil data list saat halaman dibuka
     _getAttendanceList();
+    _getAbsensiHariIni();
   }
 
-  // 🆕 Fungsi ambil data absensi list
-  Future<void> _getAttendanceList() async {
-    setState(() => _loadingList = true);
+  Future<void> _getAbsensiHariIni() async {
     try {
-      final data = await AbsensiService.getList();
-      setState(() => _attendanceList = data);
+      final data = await AbsensiService.getAbsensiHariIni();
+      if (data != null && data is Map<String, dynamic>) {
+        setState(() {
+          _waktuMasuk = data["actual_check_in"] ?? data["check_in"];
+          _waktuKeluar = data["actual_check_out"] ?? data["check_out"];
+
+          _fotoMasukUrl = (data["image_check_in"] ?? data["image"])?.toString();
+          _fotoKeluarUrl = (data["image_check_out"] ?? data["image"])?.toString();
+        });
+      }
+      debugPrint("✅ Absensi hari ini: $_waktuMasuk - $_waktuKeluar");
     } catch (e) {
-      print("❌ Gagal ambil list absensi: $e");
-    } finally {
-      setState(() => _loadingList = false);
+      debugPrint("⚠️ Gagal ambil absensi hari ini: $e");
     }
   }
 
@@ -62,47 +78,186 @@ class _AbsensiPageState extends State<AbsensiPage> {
     });
   }
 
-  Future<void> _ambilAbsensi(bool isMasuk) async {
-    final result = await AbsensiService.ambilFotoDanLokasi();
-    if (result == null) return;
+  Future<void> _getAttendanceList() async {
+    setState(() => _loadingList = true);
+    try {
+      final userData = await AuthService.me();
+      final user = userData?["data"] ?? userData;
+      final userId = user?["id"];
 
-    setState(() {
-      if (isMasuk) {
-        _fotoMasuk = result["foto"];
-        _lokasiMasuk = result["lokasi"];
-        _waktuMasuk = result["waktu"];
-      } else {
-        _fotoKeluar = result["foto"];
-        _lokasiKeluar = result["lokasi"];
-        _waktuKeluar = result["waktu"];
+      if (userId == null) {
+        setState(() {
+          _attendanceList = [];
+          _sudahAbsenMasuk = false;
+          _sudahAbsenKeluar = false;
+        });
+        return;
       }
-    });
+
+      final now = DateTime.now();
+      final today = DateFormat('EEEE', 'en_US').format(now).toLowerCase();
+      _jadwalMasuk = user?["check_in_$today"];
+      _jadwalKeluar = user?["check_out_$today"];
+
+      final dateToday = DateFormat('yyyy-MM-dd').format(now);
+      final data = await AbsensiService.getList(
+        userId: userId,
+        dateStart: dateToday,
+        dateEnd: dateToday,
+      );
+
+      if (data is List && data.isNotEmpty) {
+        final item = data.first;
+
+        final checkInRaw = item["actual_check_in"] ?? item["check_in"];
+        final checkOutRaw = item["actual_check_out"] ?? item["check_out"];
+
+        final lokasiIn = item["location_check_in"] ?? item["location"];
+        final lokasiOut = item["location_check_out"] ?? item["location_check_out"];
+
+        final fotoIn = item["image_check_in"] ??
+            item["image"] ??
+            item["image_in"] ??
+            item["foto_masuk"] ??
+            item["foto"];
+        final fotoOut = item["image_check_out"] ??
+            item["image_out"] ??
+            item["foto_keluar"] ??
+            item["foto_out"];
+
+        setState(() {
+          _attendanceList = data;
+          _waktuMasuk = checkInRaw;
+          _waktuKeluar = checkOutRaw;
+          _lokasiMasuk = lokasiIn;
+          _lokasiKeluar = lokasiOut;
+
+          _sudahAbsenMasuk = (checkInRaw != null && checkInRaw.toString().isNotEmpty);
+          _sudahAbsenKeluar = (checkOutRaw != null && checkOutRaw.toString().isNotEmpty);
+
+          _fotoMasukUrl = fotoIn?.toString();
+          _fotoKeluarUrl = fotoOut?.toString();
+        });
+      } else {
+        setState(() {
+          _attendanceList = [];
+          _sudahAbsenMasuk = false;
+          _sudahAbsenKeluar = false;
+          _waktuMasuk = null;
+          _waktuKeluar = null;
+          _fotoMasukUrl = null;
+          _fotoKeluarUrl = null;
+        });
+      }
+    } catch (e) {
+      debugPrint("❌ Gagal ambil list absensi: $e");
+    } finally {
+      setState(() => _loadingList = false);
+    }
+  }
+
+  String _formatLocalTime(String? timeString) {
+    if (timeString == null || timeString.isEmpty) return '-';
+    try {
+      final parsed = DateTime.tryParse(timeString);
+      if (parsed != null) {
+        final local = parsed.isUtc ? parsed.toLocal() : parsed;
+        return DateFormat('HH:mm:ss').format(local);
+      }
+
+      final maybeTime = DateFormat("HH:mm:ss").parseLoose(timeString);
+      return DateFormat('HH:mm:ss').format(maybeTime);
+    } catch (_) {
+      return timeString;
+    }
+  }
+
+  DateTime? _parseTimeToDateTimeForComparison(String? timeString) {
+    if (timeString == null || timeString.isEmpty) return null;
+    try {
+      final parsed = DateTime.tryParse(timeString);
+      if (parsed != null) return parsed;
+
+      final t = DateFormat("HH:mm:ss").parseLoose(timeString);
+      final now = DateTime.now();
+      return DateTime(now.year, now.month, now.day, t.hour, t.minute, t.second);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _ambilAbsensi(bool isMasuk) async {
+    if (_loadingAction) return;
+    setState(() => _loadingAction = true);
 
     try {
+      // cek rule 1 jam hanya kalau absen keluar
+      if (!isMasuk && _waktuMasuk != null) {
+        final waktuMasukDt = _parseTimeToDateTimeForComparison(_waktuMasuk);
+        if (waktuMasukDt != null) {
+          final sekarang = DateTime.now();
+          final durasi = sekarang.difference(waktuMasukDt);
+          if (durasi.inMinutes < 60) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Absen gagal, kamu belum masuk sejam."),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+            setState(() => _loadingAction = false);
+            return;
+          }
+        }
+      }
+
+      final result = await AbsensiService.ambilFotoDanLokasi();
+      if (result == null) {
+        setState(() => _loadingAction = false);
+        return;
+      }
+
       final type = isMasuk ? "in" : "out";
-      final res = await AbsensiService.checkInOut(
+      final response = await AbsensiService.checkInOut(
         type: type,
         latitude: result["latitude"],
         longitude: result["longitude"],
         lokasi: result["lokasi"],
+        fotoBase64: result["foto_base64"],
       );
-      print("✅ Response API check-in-out: $res");
+
+      // setelah kirim, refresh data
+      await _getAttendanceList();
+      await _getAbsensiHariIni();
+
+      String message = "Absensi ${isMasuk ? "Masuk" : "Keluar"} berhasil.";
+      Color color = Colors.green;
+
+      if (response is Map && response["message"] != null) {
+        message = response["message"];
+        if (message.toLowerCase().contains("gagal") ||
+            message.toLowerCase().contains("belum")) {
+          color = Colors.red;
+        }
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Absensi ${isMasuk ? "Masuk" : "Keluar"} berhasil dikirim")),
+          SnackBar(content: Text(message), backgroundColor: color),
         );
       }
-
-      // 🆕 Setelah absen sukses, refresh list absensi
-      _getAttendanceList();
     } catch (e) {
-      print("❌ Gagal kirim absensi: $e");
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Gagal kirim absensi: $e")),
+          SnackBar(
+            content: Text("Gagal kirim absensi: $e"),
+            backgroundColor: Colors.red,
+          ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _loadingAction = false);
     }
   }
 
@@ -115,229 +270,259 @@ class _AbsensiPageState extends State<AbsensiPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA),
+      backgroundColor: const Color(0xFFE9F2FF),
       appBar: AppBar(
         backgroundColor: Colors.white,
-        elevation: 1,
+        elevation: 0.8,
         centerTitle: true,
+        automaticallyImplyLeading: true,
         title: Image.asset("assets/logo-cerdig.png", height: 120),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            _buildHeaderCard(),
-            const SizedBox(height: 20),
-            _buildAbsensiCard(
-              title: "Absensi Masuk",
-              foto: _fotoMasuk,
-              waktu: _waktuMasuk,
-              lokasi: _lokasiMasuk,
-              buttonColor: Colors.blue,
-              buttonText: "Masuk",
-              onPressed: () => _ambilAbsensi(true),
-            ),
-            const SizedBox(height: 16),
-            _buildAbsensiCard(
-              title: "Absensi Keluar",
-              foto: _fotoKeluar,
-              waktu: _waktuKeluar,
-              lokasi: _lokasiKeluar,
-              buttonColor: Colors.red,
-              buttonText: "Keluar",
-              onPressed: () => _ambilAbsensi(false),
-            ),
-            const SizedBox(height: 24),
-
-            // 🆕 Tambahan tampilan list absensi
-            _buildListAbsensiSection(),
-          ],
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await _getAttendanceList();
+          await _getAbsensiHariIni();
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _buildTanggalDanWaktu(),
+              const SizedBox(height: 25),
+              if (!_sudahAbsenMasuk)
+                _buildAbsenCard(
+                  title: "Absensi Masuk",
+                  buttonText: "Masuk",
+                  color: Colors.blueAccent,
+                  onPressed: () => _ambilAbsensi(true),
+                )
+              else if (!_sudahAbsenKeluar)
+                _buildAbsenCard(
+                  title: "Absensi Keluar",
+                  buttonText: "Keluar",
+                  color: Colors.redAccent,
+                  onPressed: () => _ambilAbsensi(false),
+                )
+              else
+                _buildSudahAbsenCard(),
+              const SizedBox(height: 20),
+              _buildListAbsensiSection(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeaderCard() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
+  Widget _buildTanggalDanWaktu() {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+            ],
+          ),
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.calendar_today, color: Colors.red, size: 20),
-              const SizedBox(width: 6),
+              const Icon(Icons.calendar_today, color: Colors.redAccent, size: 18),
+              const SizedBox(width: 8),
               Text(
                 _dateString,
                 style: const TextStyle(
-                  color: Colors.red,
+                  color: Colors.redAccent,
                   fontWeight: FontWeight.bold,
-                  fontSize: 15,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F4F4),
-              borderRadius: BorderRadius.circular(10),
+        ),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 30),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
+            ],
+          ),
+          child: Text(
+            _timeString,
+            style: const TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
             ),
-            child: Center(
-              child: Text(
-                _timeString,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              "Absen Masuk : ${_jadwalMasuk ?? '-'}",
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
             ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            "Absen Masuk : 07:15",
-            style: TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            "Absen Keluar : 17:15",
-            style: TextStyle(fontSize: 14, color: Colors.black, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
+            const SizedBox(height: 4),
+            Text(
+              "Absen Keluar : ${_jadwalKeluar ?? '-'}",
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
-  Widget _buildAbsensiCard({
+  Widget _buildAbsenCard({
     required String title,
     required String buttonText,
-    required Color buttonColor,
+    required Color color,
     required VoidCallback onPressed,
-    File? foto,
-    String? waktu,
-    String? lokasi,
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+      padding: const EdgeInsets.symmetric(vertical: 25, horizontal: 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F4F4),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: foto != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(foto, fit: BoxFit.cover),
-                  )
-                : const Center(
-                    child: Icon(Icons.person, size: 60, color: Colors.black),
-                  ),
-          ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 10),
           Text(
             title,
             style: const TextStyle(
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               color: Colors.black,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            waktu == null
-                ? "Kamu belum absensi ${title.split(' ').last.toLowerCase()}"
-                : "Sudah absen pada $waktu",
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.black87,
-              fontWeight: FontWeight.bold,
+          const SizedBox(height: 20),
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(12),
             ),
-            textAlign: TextAlign.center,
+            child: _fotoMasukUrl != null && title.toLowerCase().contains("masuk")
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      _fixUrl(_fotoMasukUrl),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const Icon(Icons.person, size: 70, color: Colors.black87),
+                    ),
+                  )
+                : const Icon(Icons.person, size: 70, color: Colors.black87),
           ),
-          if (lokasi != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              "📍 $lokasi",
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (waktu == null)
-            SizedBox(
-              width: 100,
-              height: 36,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: buttonColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                onPressed: onPressed,
-                child: Text(
-                  buttonText,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
+          const SizedBox(height: 20),
+          Text(
+            "Kamu belum absensi $buttonText",
+            style: const TextStyle(fontSize: 15, color: Colors.black87),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: 150,
+            height: 45,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
+              onPressed: _loadingAction ? null : onPressed,
+              child: _loadingAction
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : Text(
+                      buttonText,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
             ),
+          ),
         ],
       ),
     );
   }
 
-  // 🆕 Widget untuk tampilkan list hasil absensi
+  Widget _buildSudahAbsenCard() {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 40),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.green.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: const [
+          Icon(Icons.check_circle, color: Colors.green),
+          SizedBox(width: 10),
+          Text(
+            "Kamu sudah menyelesaikan absen hari ini!",
+            style: TextStyle(
+              color: Colors.green,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// perbaikan: gunakan host .com dan pastikan url valid
+  String _fixUrl(String? url) {
+    if (url == null || url.isEmpty) return "";
+    final trimmed = url.trim();
+    if (trimmed.startsWith("http")) return trimmed;
+    var path = trimmed;
+    // hapus slash di depan jika ada
+    if (path.startsWith('/')) path = path.substring(1);
+    // beberapa kemungkinan path: storage/..., uploads/..., absensi/...
+    return "$_baseImageHost/$path";
+  }
+
   Widget _buildListAbsensiSection() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 6, offset: Offset(0, 3))
+          BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Riwayat Absensi",
+            "Riwayat Absensi Hari Ini",
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
-
           if (_loadingList)
             const Center(child: CircularProgressIndicator())
           else if (_attendanceList.isEmpty)
-            const Text("Belum ada data absensi.")
+            const Text("Belum ada data absensi hari ini.")
           else
             ListView.builder(
               itemCount: _attendanceList.length,
@@ -345,22 +530,73 @@ class _AbsensiPageState extends State<AbsensiPage> {
               physics: const NeverScrollableScrollPhysics(),
               itemBuilder: (context, index) {
                 final item = _attendanceList[index];
-                final status = item["status"] ?? item["type"] ?? "-";
-                final date = item["date"] ?? "-";
-                final time = item["time"] ?? item["created_at"] ?? "-";
-                final location = item["location"] ?? item["lokasi"] ?? "-";
+                final checkIn = _formatLocalTime(item["check_in"] ?? item["actual_check_in"]);
+                final checkOut = _formatLocalTime(item["check_out"] ?? item["actual_check_out"]);
+                final lokasiIn = item["location_check_in"] ?? item["location"] ?? "-";
+                final lokasiOut = item["location_check_out"] ?? item["location"] ?? "-";
 
-                return ListTile(
-                  leading: Icon(
-                    status == "in" || status == "check_in"
-                        ? Icons.login
-                        : Icons.logout,
-                    color: status == "in" || status == "check_in"
-                        ? Colors.green
-                        : Colors.red,
-                  ),
-                  title: Text("$status pada $time"),
-                  subtitle: Text("📅 $date | 📍 $location"),
+                final fotoMasuk = (item["image_check_in"] ??
+                        item["image"] ??
+                        item["foto_masuk"] ??
+                        item["image_in"])
+                    ?.toString();
+                final fotoKeluar = (item["image_check_out"] ??
+                        item["image_out"] ??
+                        item["foto_keluar"] ??
+                        item["image_out"])
+                    ?.toString();
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.login, color: Colors.green),
+                      title: Text("Masuk: $checkIn"),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("📍 $lokasiIn"),
+                          const SizedBox(height: 6),
+                          if (fotoMasuk != null && fotoMasuk.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(
+                                _fixUrl(fotoMasuk),
+                                width: 120,
+                                height: 120,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(Icons.broken_image, size: 60, color: Colors.grey),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.logout, color: Colors.red),
+                      title: Text("Keluar: $checkOut"),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("📍 $lokasiOut"),
+                          const SizedBox(height: 6),
+                          if (fotoKeluar != null && fotoKeluar.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(
+                                _fixUrl(fotoKeluar),
+                                width: 120,
+                                height: 120,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(Icons.broken_image, size: 60, color: Colors.grey),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const Divider(),
+                  ],
                 );
               },
             ),

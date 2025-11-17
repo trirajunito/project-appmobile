@@ -34,15 +34,31 @@ class _MainPageState extends State<MainPage> {
     _loadUser();
   }
 
-  // ✅ Load user name
+  // ✅ Ambil data user dari session, fallback ke API kalau kosong
   Future<void> _loadUser() async {
     try {
-      final data = await AuthService.me();
+      final session = await SessionService.getSession();
+      String? localName = session?["userName"]; // ✅ perbaikan di sini
+
+      // kalau belum ada di session, ambil dari API /me
+      if (localName == null || localName.isEmpty) {
+        final data = await AuthService.me();
+        localName = data?["data"]?["name"] ??
+            data?["data"]?["username"] ??
+            data?["user"]?["name"];
+      }
+
+      // simpan ulang ke session biar nggak hilang
+      if (localName != null && localName.isNotEmpty) {
+        await SessionService.saveUserName(localName);
+      }
+
       setState(() {
-        userName = data?["data"]?["name"] ?? data?["data"]?["username"] ?? "User";
+        userName = localName ?? "User";
         isLoadingUser = false;
       });
     } catch (e) {
+      print("⚠️ Gagal load nama user: $e");
       setState(() {
         userName = "User";
         isLoadingUser = false;

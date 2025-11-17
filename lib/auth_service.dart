@@ -25,24 +25,44 @@ class AuthService {
         }),
       );
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final data = jsonDecode(response.body);
+      final data = jsonDecode(response.body);
 
-        // Simpan token ke session
-        final token = data["data"]?["token"];
-        if (token != null) {
-          await SessionService.saveSession(token, schoolCode);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final token = data["token"] ??
+            data["data"]?["token"] ??
+            data["data"]?["access_token"];
+
+        final user = data["user"] ??
+            data["data"]?["user"] ??
+            data["data"] ??
+            {};
+
+        final userId = user["id"];
+        final userName = user["name"] ?? user["full_name"] ?? "User";
+
+        if (token == null) {
+          throw Exception("Token tidak ditemukan dalam respons server.");
         }
 
-        // Simpan user_id (kalau tersedia di response login)
-        final userId = data["data"]?["user"]?["id"];
+        // ✅ Simpan semua data session
+        await SessionService.saveSession(
+          token,
+          schoolCode,
+          userName: userName,
+        );
+
         if (userId != null) {
           await SessionService.saveUserId(userId.toString());
+        } else {
+          print("⚠️ userId tidak ditemukan di respons login, ambil dari /me nanti.");
         }
 
+        print("✅ Login berhasil: $userName (ID: $userId)");
         return data;
       } else {
-        throw Exception("Login gagal: ${response.body}");
+        final message =
+            data["message"] ?? "Login gagal (${response.statusCode})";
+        throw Exception(message);
       }
     } catch (e) {
       throw Exception("Error login: $e");
@@ -53,32 +73,43 @@ class AuthService {
   static Future<Map<String, dynamic>?> me() async {
     try {
       final session = await SessionService.getSession();
-      if (session == null) throw "Session tidak ditemukan";
+      if (session == null || session["token"] == null) {
+        throw Exception("Session tidak ditemukan atau belum login");
+      }
 
       final token = session["token"];
-      final schoolCode = session["schoolCode"];
+      final schoolCode = session["schoolCode"] ?? "";
 
       final response = await http.get(
         Uri.parse("$baseUrl/me"),
         headers: {
           "Accept": "application/json",
           "Authorization": "Bearer $token",
-          "X-School-Code": schoolCode ?? "",
+          "X-School-Code": schoolCode,
         },
       );
 
+      print("📥 [AuthService.me] Status: ${response.statusCode}");
+      print("📦 Response: ${response.body}");
+
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+        final user = data["data"] ?? {};
 
-        // Simpan user_id ke session (agar AbsensiService tahu user siapa)
-        final userId = data["data"]?["id"];
-        if (userId != null) {
-          await SessionService.saveUserId(userId.toString());
+        if (user["id"] != null) {
+          await SessionService.saveUserId(user["id"].toString());
+        }
+        if (user["name"] != null) {
+          await SessionService.saveUserName(user["name"]);
         }
 
         return data;
+      } else if (response.statusCode == 401) {
+        await SessionService.clearSession();
+        throw Exception("Sesi habis, silakan login ulang.");
       } else {
-        throw Exception("Gagal ambil data user: ${response.body}");
+        final msg = jsonDecode(response.body)["message"] ?? response.body;
+        throw Exception("Gagal ambil data user: $msg");
       }
     } catch (e) {
       throw Exception("Error ambil data user: $e");
@@ -89,26 +120,32 @@ class AuthService {
   static Future<void> logout() async {
     try {
       final session = await SessionService.getSession();
-      if (session == null) return;
+      if (session == null || session["token"] == null) {
+        await SessionService.clearSession();
+        return;
+      }
 
       final token = session["token"];
-      final schoolCode = session["schoolCode"];
+      final schoolCode = session["schoolCode"] ?? "";
 
       final response = await http.post(
         Uri.parse("$baseUrl/logout"),
         headers: {
           "Accept": "application/json",
           "Authorization": "Bearer $token",
-          "X-School-Code": schoolCode ?? "",
+          "X-School-Code": schoolCode,
         },
       );
 
       await SessionService.clearSession();
 
       if (response.statusCode != 200) {
-        throw Exception("Logout gagal: ${response.body}");
+        print("⚠️ Logout gagal di server: ${response.body}");
+      } else {
+        print("✅ Logout berhasil");
       }
     } catch (e) {
+      await SessionService.clearSession();
       throw Exception("Error logout: $e");
     }
   }

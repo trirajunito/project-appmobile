@@ -5,136 +5,174 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'session_service.dart';
-import 'auth_service.dart'; 
 
 class AbsensiService {
   static final ImagePicker _picker = ImagePicker();
   static const String baseUrl = "https://app-new.cerdig.com/api";
+  static const String baseImageUrl = "https://app-new.cerdig.com";
+  static DateTime? _lastCheckInTime;
 
-  // 🟢 Ambil foto & lokasi
   static Future<Map<String, dynamic>?> ambilFotoDanLokasi() async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) throw "GPS tidak aktif";
 
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) throw "Izin lokasi ditolak";
+      LocationPermission perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+        if (perm == LocationPermission.denied) throw "Izin lokasi ditolak";
       }
-      if (permission == LocationPermission.deniedForever) {
+      if (perm == LocationPermission.deniedForever) {
         throw "Izin lokasi ditolak permanen";
       }
 
-      final pickedFileFuture = _picker.pickImage(source: ImageSource.camera);
-      final posFuture = Geolocator.getCurrentPosition(
+      final picked = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 80,
+        maxWidth: 800,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (picked == null) return null;
+
+      final pos = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 10),
       );
 
-      final pickedFile = await pickedFileFuture;
-      if (pickedFile == null) return null;
-
-      final pos = await posFuture;
       final lat = pos.latitude;
       final long = pos.longitude;
-      print("✅ Lokasi GPS: $lat, $long");
-
       String lokasi = "(${lat.toStringAsFixed(4)}, ${long.toStringAsFixed(4)})";
+
       final schoolCode = await SessionService.getSchoolCode();
 
       try {
-        final response = await http.get(
-          Uri.parse("https://app-new.cerdig.com/api/geolocations-detail?lat=$lat&long=$long"),
+        final res = await http.get(
+          Uri.parse("$baseUrl/geolocations-detail?lat=$lat&long=$long"),
           headers: {
             "Accept": "application/json",
             "X-School-Code": schoolCode ?? "",
           },
         );
-
-        if (response.statusCode == 200) {
-          final data = json.decode(response.body);
-          lokasi = data["data"]?["name"] ?? lokasi;
+        if (res.statusCode == 200) {
+          final d = jsonDecode(res.body);
+          lokasi = d["data"]?["name"] ?? lokasi;
         }
-      } catch (e) {
-        print("⚠️ Gagal ambil nama lokasi: $e");
-      }
+      } catch (_) {}
+
+      final file = File(picked.path);
+      final bytes = await file.readAsBytes();
+      final base64Foto = base64Encode(bytes);
 
       return {
-        "foto": File(pickedFile.path),
-        "lokasi": lokasi,
+        "foto": file,
+        "foto_base64": "data:image/jpeg;base64,$base64Foto",
         "latitude": lat,
         "longitude": long,
-        "waktu": DateFormat("HH:mm:ss", "id_ID").format(DateTime.now()),
+        "lokasi": lokasi,
       };
-    } catch (e) {
-      print("❌ Error ambil foto dan lokasi: $e");
+    } catch (_) {
       return null;
     }
   }
 
-  // 🆕 Kirim Check In / Out ke API
   static Future<Map<String, dynamic>> checkInOut({
-    required String type, // 'in' atau 'out'
+    required String type,
     required double latitude,
     required double longitude,
     required String lokasi,
+    required String fotoBase64,
   }) async {
     try {
       final session = await SessionService.getSession();
-      if (session == null) throw "Session tidak ditemukan";
+      final token = session?["token"];
+      final schoolCode = session?["schoolCode"];
+      final userId = session?["userId"];
 
-      final token = session["token"];
-      final schoolCode = session["schoolCode"];
+      if (token == null || userId == null) {
+        throw Exception("Session tidak ditemukan");
+      }
 
-      final userData = await AuthService.me();
-      final userId = userData?["data"]?["id"] ?? userData?["id"];
-      if (userId == null) throw "User ID tidak ditemukan";
+      if (fotoBase64.isEmpty) {
+        throw Exception("Foto kosong");
+      }
 
-      final url = Uri.parse("$baseUrl/check-in-out");
-      final response = await http.post(
-        url,
+      if (type == "out" && _lastCheckInTime != null) {
+        final selisih = DateTime.now().difference(_lastCheckInTime!).inMinutes;
+        if (selisih < 60) {
+          throw Exception("Belum 1 jam dari absen masuk! ($selisih menit)");
+        }
+      }
+
+      final now = DateTime.now();
+
+      final body = {
+        "user_id": userId,
+        "date": DateFormat("yyyy-MM-dd").format(now),
+        "time": DateFormat("HH:mm:ss").format(now),
+        "reason_type": 1,
+        "longitude": longitude.toString(),
+        "latitude": latitude.toString(),
+        "location": lokasi,
+        "remarks": type == "in"
+            ? "Absen masuk via mobile"
+            : "Absen pulang via mobile",
+        "via": "mobile",
+        "image": fotoBase64,
+      };
+
+      final res = await http.post(
+        Uri.parse("$baseUrl/check-in-out"),
         headers: {
           "Accept": "application/json",
           "Content-Type": "application/json",
           "Authorization": "Bearer $token",
           "X-School-Code": schoolCode ?? "",
         },
-        body: jsonEncode({
-          "user_id": userId,
-          "type": type,
-          "latitude": latitude,
-          "longitude": longitude,
-          "lokasi": lokasi,
-        }),
+        body: jsonEncode(body),
       );
 
-      print("📤 [CheckInOut] Status: ${response.statusCode}");
-      print("📦 Response: ${response.body}");
+      final data = jsonDecode(res.body);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
-      } else {
-        throw Exception("Gagal absen (${response.statusCode}): ${response.body}");
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        if (type == "in") {
+          try {
+            _lastCheckInTime =
+                DateFormat("HH:mm:ss").parse(data["data"]["time"]);
+          } catch (_) {
+            _lastCheckInTime = DateTime.now();
+          }
+        }
+
+        _normalizeImage(data["data"]);
+
+        return {
+          "success": true,
+          "message": data["message"],
+          "data": data["data"],
+        };
       }
+
+      return {"success": false, "message": data["message"]};
     } catch (e) {
-      print("❌ Error API CheckInOut: $e");
-      rethrow;
+      return {"success": false, "message": e.toString()};
     }
   }
 
-  // 🧾 Ambil daftar hasil absensi (List)
-  static Future<List<dynamic>> getList() async {
+  static Future<List<dynamic>> getList({
+    required int userId,
+    required String dateStart,
+    required String dateEnd,
+  }) async {
     try {
       final session = await SessionService.getSession();
-      if (session == null) throw "Session tidak ditemukan";
+      final token = session?["token"];
+      final schoolCode = session?["schoolCode"];
 
-      final token = session["token"];
-      final schoolCode = session["schoolCode"];
+      if (token == null) return [];
 
-      final url = Uri.parse("$baseUrl/attendance/list");
-      final response = await http.get(
-        url,
+      final res = await http.get(
+        Uri.parse(
+          "$baseUrl/attendances?user_id=$userId&date_start=$dateStart&date_end=$dateEnd",
+        ),
         headers: {
           "Accept": "application/json",
           "Authorization": "Bearer $token",
@@ -142,22 +180,83 @@ class AbsensiService {
         },
       );
 
-      print("📥 [GetList] Status: ${response.statusCode}");
-      print("📦 Response: ${response.body}");
+      final data = jsonDecode(res.body);
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data["data"] is List) {
-          return data["data"];
-        } else {
-          return [];
+      if (data["data"] is List) {
+        final list = List<Map<String, dynamic>>.from(data["data"]);
+        for (final item in list) {
+          _normalizeImage(item);
         }
-      } else {
-        throw Exception("Gagal ambil list absensi: ${response.body}");
+        return list;
       }
-    } catch (e) {
-      print("❌ Error API GetList: $e");
-      rethrow;
+
+      return [];
+    } catch (_) {
+      return [];
     }
+  }
+
+  static Future<Map<String, dynamic>> getAbsensiHariIni() async {
+    try {
+      final session = await SessionService.getSession();
+      final userId = session?["userId"];
+      final today = DateFormat("yyyy-MM-dd").format(DateTime.now());
+
+      final list = await getList(
+        userId: userId,
+        dateStart: today,
+        dateEnd: today,
+      );
+
+      if (list.isEmpty) {
+        return {
+          "check_in": "-",
+          "check_out": "-",
+          "image_check_in": null,
+          "image_check_out": null,
+        };
+      }
+
+      final item = list.first;
+
+      return {
+        "check_in": item["check_in"] ?? "-",
+        "check_out": item["check_out"] ?? "-",
+        "image_check_in": item["image_check_in"],
+        "image_check_out": item["image_check_out"],
+      };
+    } catch (_) {
+      return {
+        "check_in": "-",
+        "check_out": "-",
+        "image_check_in": null,
+        "image_check_out": null,
+      };
+    }
+  }
+
+  static void _normalizeImage(Map item) {
+    if (item["check_in_image"] != null && item["image_check_in"] == null) {
+      item["image_check_in"] = item["check_in_image"];
+    }
+    if (item["check_out_image"] != null && item["image_check_out"] == null) {
+      item["image_check_out"] = item["check_out_image"];
+    }
+
+    _fix(item, "image_check_in");
+    _fix(item, "image_check_out");
+    _fix(item, "image");
+  }
+
+  static void _fix(Map item, String key) {
+    if (!item.containsKey(key)) return;
+    if (item[key] == null) return;
+
+    String path = item[key].toString().trim();
+    if (path.isEmpty) return;
+    if (path.startsWith("http")) return;
+
+    path = path.replaceFirst(RegExp(r"^/"), "");
+    item[key] = "$baseImageUrl/$path";
   }
 }
