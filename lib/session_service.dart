@@ -1,5 +1,4 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import 'auth_service.dart';
 
 class SessionService {
   static const String _keyToken = "user_token";
@@ -32,13 +31,11 @@ class SessionService {
     print("✅ Session saved: user=$userName, school=$schoolCode");
   }
 
-  /// ✅ Simpan user ID (opsional jika diset terpisah)
   static Future<void> saveUserId(String userId) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUserId, userId);
   }
 
-  /// ✅ Simpan nama user (opsional)
   static Future<void> saveUserName(String userName) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUserName, userName);
@@ -54,7 +51,7 @@ class SessionService {
     return prefs.getString(_keyUserName);
   }
 
-  /// ✅ Ambil seluruh session aktif (token, schoolCode, user info)
+  /// ❤️‍🔥 FIX: getSession TIDAK memanggil AuthService.me() lagi
   static Future<Map<String, dynamic>?> getSession() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -77,47 +74,32 @@ class SessionService {
       await clearSession();
       return null;
     } else {
-      await refreshSessionTime(); // perpanjang waktu
-    }
-
-    // ✅ Jika user name belum ada, ambil ulang dari AuthService
-    String? fixedUserName = userName;
-    if (fixedUserName == null || fixedUserName.isEmpty) {
-      final meData = await AuthService.me().catchError((_) => null);
-      final meName = meData?["data"]?["name"];
-      if (meName != null) {
-        fixedUserName = meName;
-        await saveUserName(meName);
-      }
+      await refreshSessionTime();
     }
 
     return {
       "token": token,
       "schoolCode": schoolCode,
-      "userName": fixedUserName,
+      "userName": userName,
       "userId": userId,
     };
   }
 
-  /// ✅ Ambil token langsung
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyToken);
   }
 
-  /// ✅ Ambil kode sekolah
   static Future<String?> getSchoolCode() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keySchoolCode);
   }
 
-  /// ✅ Perbarui waktu login agar tidak expired
   static Future<void> refreshSessionTime() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyTimestamp, DateTime.now().millisecondsSinceEpoch);
   }
 
-  /// ✅ Hapus session tanpa menghapus prefs lain
   static Future<void> clearSession() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyToken);
@@ -128,14 +110,12 @@ class SessionService {
     print("🧹 Session cleared");
   }
 
-  /// ✅ Hapus semua data di SharedPreferences
   static Future<void> clearAllPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     print("🧹 Semua SharedPreferences sudah dihapus");
   }
 
-  /// ✅ Cek apakah session masih aktif
   static Future<bool> hasActiveSession() async {
     final session = await getSession();
     return session != null;

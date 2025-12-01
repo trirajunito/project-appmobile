@@ -29,30 +29,31 @@ class _MyAppState extends State<MyApp> {
   );
 
   @override
-  void initState() {
-    super.initState();
+void initState() {
+  super.initState();
+  WidgetsBinding.instance.addPostFrameCallback((_) {
     _checkSession();
-  }
+  });
+}
 
-  /// ✅ Cek apakah user masih login
-  Future<void> _checkSession() async {
-    final session = await SessionService.getSession();
+Future<void> _checkSession() async {
+  final session = await SessionService.getSession();
 
-    if (mounted) {
-      setState(() {
-        if (session != null &&
-            session['token'] != null &&
-            session['schoolCode'] != null) {
-          _startPage = MainPage(
-            token: session['token']!,
-            schoolCode: session['schoolCode']!,
-          );
-        } else {
-          _startPage = const DomainPage();
-        }
-      });
+  if (!mounted) return;
+
+  setState(() {
+    if (session != null &&
+        session['token'] != null &&
+        session['schoolCode'] != null) {
+      _startPage = MainPage(
+        token: session['token']!,
+        schoolCode: session['schoolCode']!,
+      );
+    } else {
+      _startPage = const DomainPage();
     }
-  }
+  });
+}
 
   @override
   Widget build(BuildContext context) {
