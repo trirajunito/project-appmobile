@@ -34,13 +34,28 @@ class _MainPageState extends State<MainPage> {
     _loadUser();
   }
 
-  // ✅ Ambil data user dari session, fallback ke API kalau kosong
+  // ------------------- BLUR FUNCTION -------------------
+  Widget blurIfNotAbsensi({required bool isAbsensi, required Widget child}) {
+    if (isAbsensi) return child;
+
+    return Opacity(
+      opacity: 0.35,
+      child: ColorFiltered(
+        colorFilter: const ColorFilter.mode(
+          Colors.white70,
+          BlendMode.modulate,
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  // ------------------- LOAD USER -------------------
   Future<void> _loadUser() async {
     try {
       final session = await SessionService.getSession();
-      String? localName = session?["userName"]; // ✅ perbaikan di sini
+      String? localName = session?["userName"];
 
-      // kalau belum ada di session, ambil dari API /me
       if (localName == null || localName.isEmpty) {
         final data = await AuthService.me();
         localName = data?["data"]?["name"] ??
@@ -48,7 +63,6 @@ class _MainPageState extends State<MainPage> {
             data?["user"]?["name"];
       }
 
-      // simpan ulang ke session biar nggak hilang
       if (localName != null && localName.isNotEmpty) {
         await SessionService.saveUserName(localName);
       }
@@ -58,7 +72,6 @@ class _MainPageState extends State<MainPage> {
         isLoadingUser = false;
       });
     } catch (e) {
-      print("⚠️ Gagal load nama user: $e");
       setState(() {
         userName = "User";
         isLoadingUser = false;
@@ -66,7 +79,7 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
-  // ✅ Fungsi Logout
+  // ------------------- LOGOUT -------------------
   Future<void> _logout() async {
     await SessionService.clearSession();
     if (!mounted) return;
@@ -82,7 +95,6 @@ class _MainPageState extends State<MainPage> {
       _selectedIndex = index;
     });
 
-    // ✅ Jika tombol kamera ditekan (index ke-2), langsung buka halaman Absensi2Page
     if (index == 2) {
       Navigator.push(
         context,
@@ -91,6 +103,7 @@ class _MainPageState extends State<MainPage> {
     }
   }
 
+  // ------------------- UI -------------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -149,9 +162,7 @@ class _MainPageState extends State<MainPage> {
                   ],
                 ),
               );
-              if (confirm == true) {
-                _logout();
-              }
+              if (confirm == true) _logout();
             },
           ),
         ],
@@ -277,7 +288,7 @@ class _MainPageState extends State<MainPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: Color(0xFFFF3B30),
+              color: const Color(0xFFFF3B30),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Text(
@@ -316,11 +327,11 @@ class _MainPageState extends State<MainPage> {
           Padding(
             padding: const EdgeInsets.all(8),
             child: GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
+              shrinkWrap: true,
               crossAxisSpacing: 2,
               mainAxisSpacing: 2,
+              crossAxisCount: 4,
               childAspectRatio: 1.2,
               children: [
                 _menuItemSvg("Absensi", "assets2/bg_absensi.svg",
@@ -357,33 +368,42 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  // ------------------- MENU ITEM + BLUR -------------------
   Widget _menuItemSvg(
       String label, String bgAsset, String iconAsset, VoidCallback onTap) {
+    bool isAbsensi = label == "Absensi";
+
+    Widget content = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            SvgPicture.asset(bgAsset, width: 60, height: 60),
+            SvgPicture.asset(iconAsset, width: 28, height: 28),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              SvgPicture.asset(bgAsset, width: 60, height: 60),
-              SvgPicture.asset(iconAsset, width: 28, height: 28),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
+      child: blurIfNotAbsensi(
+        isAbsensi: isAbsensi,
+        child: content,
       ),
     );
   }
 
+  // ------------------- SCHEDULE -------------------
   Widget _scheduleCard() {
     final now = DateTime.now();
     final List<String> bulan = [
@@ -444,7 +464,8 @@ class _MainPageState extends State<MainPage> {
           _scheduleItem(
               "10.00 - 12.00", "Ilmu Pengetahuan Alam", "Bpk. Steve Jobs S.Kom"),
           const SizedBox(height: 8),
-          const Center(child: Icon(Icons.keyboard_arrow_down, color: Colors.grey)),
+          const Center(
+              child: Icon(Icons.keyboard_arrow_down, color: Colors.grey)),
         ],
       ),
     );
