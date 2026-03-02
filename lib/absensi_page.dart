@@ -337,43 +337,60 @@ class _AbsensiPageState extends State<AbsensiPage> {
     );
   }
 
-  Widget _buildHeader() {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: _box,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.calendar_today, color: Colors.redAccent),
-              const SizedBox(width: 8),
-              Text(
-                _dateString,
-                style: const TextStyle(
-                    color: Colors.redAccent, fontWeight: FontWeight.bold),
+Widget _buildHeader() {
+  return Column(
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: _box,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.calendar_month, color: Colors.redAccent),
+            const SizedBox(width: 8),
+            Text(
+              _dateString,
+              style: const TextStyle(
+                color: Colors.redAccent,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _box,
-          child: Text(
-            _timeString,
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
             ),
+          ],
+        ),
+      ),
+
+      const SizedBox(height: 20),
+
+      // JAM LEBIH BESAR DAN TEBAL
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 25),
+        decoration: _box,
+        child: Text(
+          _timeString,
+          style: const TextStyle(
+            fontSize: 34,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.5,
           ),
         ),
-        const SizedBox(height: 10),
-        Text("Absen Masuk : ${formatTime(_jadwalMasuk)}"),
-        Text("Absen Keluar : ${formatTime(_jadwalKeluar)}"),
-      ],
-    );
-  }
+      ),
+
+      const SizedBox(height: 10),
+
+     // Jadwal Masuk & Keluar
+Text(
+  "Absen Masuk : ${formatTime(_jadwalMasuk) == "-" ? "07:00" : formatTime(_jadwalMasuk)}",
+  style: const TextStyle(fontSize: 15),
+),
+Text(
+  "Absen Keluar : ${formatTime(_jadwalKeluar) == "-" ? "14:00" : formatTime(_jadwalKeluar)}",
+  style: const TextStyle(fontSize: 15),
+),
+
+    ],
+  );
+}
 
   BoxDecoration get _box => BoxDecoration(
         color: Colors.white,
@@ -383,43 +400,84 @@ class _AbsensiPageState extends State<AbsensiPage> {
         ],
       );
 
-  Widget _buildAbsenCard({
-    required String title,
-    required String buttonText,
-    required Color color,
-    required VoidCallback onPressed,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: _box,
-      child: Column(
-        children: [
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 20),
-          Icon(Icons.camera_alt, size: 90, color: Colors.black38),
-          const SizedBox(height: 20),
-          Text("Kamu belum absensi $buttonText"),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: 150,
-            height: 45,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: color,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8))),
-              onPressed: _loadingAction ? null : onPressed,
-              child: _loadingAction
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Text(buttonText,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
+Widget _buildAbsenCard({
+  required String title,
+  required String buttonText,
+  required Color color,
+  required VoidCallback onPressed,
+}) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+    decoration: _box,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Title
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+
+        const SizedBox(height: 18),
+
+        // Icon User
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(
+            Icons.person,
+            size: 70,
+            color: Colors.black45,
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // Subtext
+        Text(
+          "Kamu belum absensi $buttonText",
+          style: const TextStyle(
+            fontSize: 14.5,
+            color: Colors.black87,
+          ),
+          textAlign: TextAlign.center,
+        ),
+
+        const SizedBox(height: 22),
+
+        // Button
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: color,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-          )
-        ],
-      ),
-    );
-  }
+            onPressed: _loadingAction ? null : onPressed,
+            child: _loadingAction
+                ? const CircularProgressIndicator(color: Colors.white)
+                : Text(
+                    buttonText,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
   Widget _buildSudahAbsenCard() {
     return Container(
@@ -441,81 +499,116 @@ class _AbsensiPageState extends State<AbsensiPage> {
     );
   }
 
-  Widget _buildRiwayat() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _box,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Riwayat Absensi Hari Ini",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-          const SizedBox(height: 10),
-          if (_loadingList)
-            const Center(child: CircularProgressIndicator())
-          else if (_attendanceList.isEmpty)
-            const Text("Belum ada data absensi.")
-          else
-            ListView.builder(
-              itemCount: _attendanceList.length,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemBuilder: (_, i) {
-                final item = _attendanceList[i];
+ Widget _buildRiwayat() {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    decoration: _box,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          "Riwayat Absensi Hari Ini",
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
+        ),
 
-                final String masuk = formatTime(item["check_in"]);
-                final String keluar = formatTime(item["check_out"]);
+        const SizedBox(height: 12),
 
-                return Column(
+        if (_loadingList)
+          const Center(child: CircularProgressIndicator())
+        else if (_attendanceList.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text("Belum ada data absensi."),
+          )
+        else
+          ListView.builder(
+            itemCount: _attendanceList.length,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemBuilder: (_, i) {
+              final item = _attendanceList[i];
+
+              final String masuk = formatTime(item["check_in"]);
+              final String keluar = formatTime(item["check_out"]);
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // MASUK
                     ListTile(
-                      leading: const Icon(Icons.login, color: Colors.green),
-                      title: Text("Masuk : $masuk"),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.login, color: Colors.green, size: 26),
+                      title: Text(
+                        "Masuk : $masuk",
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("📍 ${item["location_check_in"] ?? '-'}"),
-                          if (item["image_check_in"] != null && item["image_check_in"].toString().isNotEmpty)
+                          Text("📍 ${item["location_check_in"] ?? "-"}"),
+                          if (item["image_check_in"] != null &&
+                              item["image_check_in"].toString().isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
-                              child: Image.network(
-                                _fixUrl(item["image_check_in"]),
-                                width: 120,
-                                height: 120,
-                                fit: BoxFit.cover,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  _fixUrl(item["image_check_in"]),
+                                  width: 110,
+                                  height: 110,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
-                            )
+                            ),
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 4),
+
+                    // KELUAR
                     ListTile(
-                      leading: const Icon(Icons.logout, color: Colors.red),
-                      title: Text("Keluar : $keluar"),
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.logout, color: Colors.red, size: 26),
+                      title: Text(
+                        "Keluar : $keluar",
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text("📍 ${item["location_check_out"] ?? '-'}"),
-                          if (item["image_check_out"] != null && item["image_check_out"].toString().isNotEmpty)
+                          Text("📍 ${item["location_check_out"] ?? "-"}"),
+                          if (item["image_check_out"] != null &&
+                              item["image_check_out"].toString().isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
-                              child: Image.network(
-                                _fixUrl(item["image_check_out"]),
-                                width: 120,
-                                height: 120,
-                                fit: BoxFit.cover,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.network(
+                                  _fixUrl(item["image_check_out"]),
+                                  width: 110,
+                                  height: 110,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
-                            )
+                            ),
                         ],
                       ),
                     ),
-                    const Divider()
+
+                    const Divider(height: 20, thickness: 0.8),
                   ],
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
+                ),
+              );
+            },
+          )
+      ],
+    ),
+  );
+}
 }

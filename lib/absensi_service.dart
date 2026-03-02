@@ -17,7 +17,6 @@ class AbsensiService {
 
   static int? _currentAttendanceId;
 
-  /// Ambil foto dan lokasi (mengembalikan base64 tanpa prefix)
   static Future<Map<String, dynamic>?> ambilFotoDanLokasi() async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -77,13 +76,10 @@ class AbsensiService {
         "lokasi": lokasi,
       };
     } catch (e) {
-      // Jangan bocorkan error sensitif — kembalikan null untuk caller
       return null;
     }
   }
 
-  /// checkInOut: tetap menggunakan 'type' = "in" atau "out"
-  /// tetapi body disesuaikan dengan Postman (field 'image' berisi base64 tanpa prefix)
   static Future<Map<String, dynamic>> checkInOut({
     required String type, // "in" atau "out"
     required double latitude,
